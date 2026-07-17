@@ -1096,41 +1096,153 @@ function createPersistentEffect(fn) {
   };
 }
 
+
+function computeEffectsBlendModel(time = performance.now()) {
+  const hue = (effectAlphas?.['Hue/Color Cycle'] ?? 0) * masterOpacity;
+  const dataBands = (effectAlphas?.['Data Bands'] ?? 0) * masterOpacity;
+  const vhs = (effectAlphas?.['VHS Glitch'] ?? 0) * masterOpacity;
+  const scanlines = (effectAlphas?.['Scanlines'] ?? 0) * masterOpacity;
+  const ascii = (effectAlphas?.['ASCII'] ?? 0) * masterOpacity;
+
+  const stackDensity = Math.max(0, Math.min(1, (dataBands + vhs + scanlines + ascii) / 4));
+
+  const mouseX = (typeof techArtistMouse !== 'undefined' ? techArtistMouse.x : 0.5) - 0.5;
+  const mouseY = (typeof techArtistMouse !== 'undefined' ? techArtistMouse.y : 0.5) - 0.5;
+  const velX = (typeof techArtistVelocity !== 'undefined' ? techArtistVelocity.x : 0);
+  const velY = (typeof techArtistVelocity !== 'undefined' ? techArtistVelocity.y : 0);
+  const velocityMag = Math.min(1.5, Math.hypot(velX, velY));
+  const cursorEnergy = Math.min(1.4, Math.hypot(mouseX, mouseY) * 1.9);
+  const beatEnergy = typeof masterBeat === 'number' ? masterBeat : 0;
+
+  const baseHue = (time * 0.02) % 360;
+  const legacyHue = (baseHue * 0.5 + hue * 260) % 360;
+  const modernHue = (baseHue * 0.45 + hue * 260 + velocityMag * 70 + cursorEnergy * 48 + beatEnergy * 26) % 360;
+
+  const legacyPulse = (Math.sin(time * 0.0018) + 1) / 2;
+  const legacyDist = 15 + legacyPulse * 35 + hue * 45;
+
+  const warpEnergy = hue * 0.85 + velocityMag * 0.75 + cursorEnergy * 0.5 + beatEnergy * 0.45 + stackDensity * 0.4;
+  const warpPulse = (Math.sin(time * 0.001) + 1) / 2;
+  const crunchWave = (Math.sin(time * 0.00062 + 1.4) + 1) / 2;
+  const modernDist = 10 + crunchWave * 16 + warpPulse * 12 + warpEnergy * 26 + beatEnergy * 10;
+
+  const legacyLarge = Math.max(0.0005, 0.0020 + Math.sin(time / 9000) * 0.0010 + hue * 0.0014);
+  const modernLarge = Math.max(0.0005, 0.0016 + Math.sin(time / 14000 + cursorEnergy * 1.4) * 0.0009 + warpEnergy * 0.0009);
+  const legacySmall = Math.max(0.005, 0.014 + Math.cos(time / 4300) * 0.006 + hue * 0.014);
+  const modernSmall = Math.max(0.005, 0.018 + Math.cos(time / 6500 - velocityMag * 2.0) * 0.009 + Math.sin(time / 2100 + cursorEnergy * 4.0) * 0.003 + warpEnergy * 0.009);
+
+  const legacyWeight = Math.max(0.18, Math.min(0.82, 0.58 - stackDensity * 0.24 - velocityMag * 0.16 + (1 - hue) * 0.12));
+  const modernWeight = 1 - legacyWeight;
+
+  const blend = (a, b) => a * legacyWeight + b * modernWeight;
+
+  return {
+    legacyWeight,
+    modernWeight,
+    stackDensity,
+    cursorEnergy,
+    velocityMag,
+    beatEnergy,
+    hue: blend(legacyHue, modernHue),
+    largeFrequency: blend(legacyLarge, modernLarge),
+    smallFrequency: blend(legacySmall, modernSmall),
+    distortion: blend(legacyDist, modernDist),
+    chaos: Math.max(0, Math.min(1.4, stackDensity * 0.7 + modernWeight * 0.4 + beatEnergy * 0.3 + cursorEnergy * 0.15))
+  };
+}
+
+function getExtrapolatedEffectStrength(effectName, fallbackStrength) {
+  const rawFallback = Number.isFinite(fallbackStrength)
+    ? fallbackStrength
+    : ((effectAlphas?.[effectName] ?? 0) * masterOpacity);
+  const base = clamp01(rawFallback);
+  const model = computeEffectsBlendModel(performance.now());
+
+  const profileByEffect = {
+    'ASCII': { legacy: 0.06, chaos: 0.2, beat: 0.08 },
+    'Data Bands': { legacy: 0.04, chaos: 0.18, beat: 0.05 },
+    'VHS Glitch': { legacy: 0.09, chaos: 0.14, beat: 0.1 },
+    'Scanlines': { legacy: 0.08, chaos: 0.1, beat: 0.04 },
+    'Hue/Color Cycle': { legacy: 0.05, chaos: 0.12, beat: 0.12 },
+    'B&W Invert': { legacy: 0.08, chaos: 0.04, beat: 0.03 },
+    'Data Bomb': { legacy: 0.03, chaos: 0.22, beat: 0.16 }
+  };
+  const profile = profileByEffect[effectName] || { legacy: 0.05, chaos: 0.12, beat: 0.08 };
+
+  const blendedBase = base * (0.7 + model.modernWeight * 0.38 + model.stackDensity * 0.22);
+  const extrapolated = blendedBase
+    + model.legacyWeight * profile.legacy
+    + model.chaos * profile.chaos
+    + model.beatEnergy * profile.beat;
+
+  return clamp01(extrapolated);
+}
+
 function glitchASCIIArtOverlayFactory(getStrength, isPersistent = false) {
-  const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;\\:\'"<>,./?`~ ';
-  const cyrillic = 'ÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐ Ð¡Ð¢Ð£Ð¤Ð¥Ð¦Ð§Ð¨Ð©ÐªÐ«Ð¬Ð­Ð®Ð¯Ð°Ð±Ð²Ð³Ð´ÐµÑÐ¶Ð·Ð¸Ð¹ÐºÐ»Ð¼Ð½Ð¾Ð¿ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑ';
-  const greek = 'ÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎ Î¡Î£Î¤Î¥Î¦Î§Î¨Î©Î±Î²Î³Î´ÎµÎ¶Î·Î¸Î¹ÎºÎ»Î¼Î½Î¾Î¿ÏÏÏÏÏÏÏÏÏ';
-  const katakana = 'ã¢ã¤ã¦ã¨ãªã«ã­ã¯ã±ã³ãµã·ã¹ã»ã½ã¿ããããããããããããããããã ã¡ã¢ã¤ã¦ã¨ã©ãªã«ã¬ã­ã¯ã²ã³';
-  const hebrew = '×××××××××××××××× ××¡×¢×¤×£×¦×¥×§×¨×©×ª';
-  const arabic = 'Ø¡Ø¢Ø£Ø¤Ø¥Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙØ£Ø¨ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙ';
-  const devanagari = 'à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤ à¤¡à¤¢à¤£à¤¤à¤¥à¤¦à¤§à¤¨à¤ªà¤«à¤¬à¤­à¤®à¤¯à¤°à¤²à¤µà¤¶à¤·à¤¸à¤¹';
-  const thai = 'à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸ à¸¡à¸¢à¸£à¸¥à¸§à¸¨à¸©à¸ªà¸«à¸¬à¸­à¸®';
-  const hangul = 'ã±ã´ã·ã¹ãããããããããããããããããã ã¡ã£';
-  const hanzi = 'çä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººéä¸­å¤§çºä¸ååæä»¥è¦ä»æä¾ç¨åçå°ä½å°æ¼åºå°±å';
-  const symbols = 'ââââââââââââ¤â¬â´â¼âââââââââââââââââ â¡â¢â£â¤â¥â¦â§â¨â©âªâ«â¬';
-  const superscript = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{};:,./?~ÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐ Ð¡Ð¢Ð£Ð¤Ð¥Ð¦Ð§Ð¨Ð©ÐªÐ«Ð¬Ð­Ð®Ð¯Ð°Ð±Ð²Ð³Ð´ÐµÑÐ¶Ð·Ð¸Ð¹ÐºÐ»Ð¼Ð½Ð¾Ð¿ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎ Î¡Î£Î¤Î¥Î¦Î§Î¨Î©Î±Î²Î³Î´ÎµÎ¶Î·Î¸Î¹ÎºÎ»Î¼Î½Î¾Î¿ÏÏÏÏÏÏÏÏÏã¢ã¤ã¦ã¨ãªã«ã­ã¯ã±ã³ãµã·ã¹ã»ã½ã¿ããããããããããããããããã ã¡ã¢ã¤ã¦ã¨ã©ãªã«ã¬ã­ã¯ã²ã³Ø§Ø¥Ø¡Ø¢Ø¤Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙ×××××××××××××××× ××¡×¢×¤×£×¦×¥×§×¨×©×ªØ£Ø¨ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙØ¡Ø¢Ø£Ø¤Ø¥Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙÙÙà¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤ à¤¡à¤¢à¤£à¤¤à¤¥à¤¦à¤§à¤¨à¤ªà¤«à¤¬à¤­à¤®à¤¯à¤°à¤²à¤µà¤¶à¤·à¤¸à¤¹à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸ à¸¡à¸¢à¸£à¸¥à¸§à¸¨à¸©à¸ªà¸«à¸¬à¸­à¸®ã±ã´ã·ã¹ãããããããããããããããããã ã¡ã£çä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººéä¸­å¤§çºä¸ååæä»¥è¦ä»æä¾ç¨åçå°ä½å°æ¼åºå°±åââââââââââââ¤â¬â´â¼âââââââââââââââââ â¡â¢â£â¤â¥â¦â§â¨â©âªâ«â¬!#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~ÃÃ¼Ã©Ã¢Ã¤Ã Ã¥Ã§ÃªÃ«Ã¨Ã¯Ã®Ã¬ÃÃÃÃ¦ÃÃ´Ã¶Ã²Ã»Ã¹Ã¿ÃÃÃ¸Â£ÃÃÆÃ¡Ã­Ã³ÃºÃ±ÃÂªÂºÂ¿Â®Â¬Â½Â¼Â¡Â«Â»âââââ¤ÃÃÃÂ©â£âââÂ¢Â¥âââ´â¬âââ¼Ã£Ãâââ©â¦â ââ¬Â¤Ã°ÃÃÃÃÄ±ÃÃÃââââÂ¦ÃâÃÃÃÃÃµÃÂµÃ¾ÃÃÃÃÃ½ÃÂ¯Â´â¡Â±âÂ¾Â¶Â§Ã·Â¸Â°Â¨Â·Â¹Â³Â²â Ã±Ã@Â¿?Â¡:!/Ã¡Ã©Ã­Ã³ÃºÃÃÃÃÃÃ¤Ã«Ã¯Ã¶Ã¼ÃÃÃÃÃÂ½Â¼Â¾Â¹Â³Â²ÆÂ±ÃÃ·$Â£Â¥Â¢Â¤Â®Â©ÂªÂºÂ°\'()[]{}Â«Â» â¢Ì«Í¡â¢ÊÌ«Í¡Êâ¢ÍÍ¡â¢Ê-Ì«Í¡-Êâ¢Ì«Í¡â¢ÊÌ«Í¡Ê-Ì«Í¡-ÊâÂ´â¡â¿`âsâ¥â â¦â£âªâ«â¼âºâââ¼Â¶Â§â¬â¨âââââââ²â¼0Â°Â¡Â¿Ã·ââ â¤â¥Â±ââââ«ââââ¥â®â¯ââ¡âªâ¢â£âââââââ¢â£â¤âââ â¡â¥âââ¢â£â¤â¥â¦â§ââââââââââ´â·â¸â¨â»ââââââââââââââââââââââ¢â£â¤â¥â¦â§â¨â©âªâ«â¬â­â®â¯â¸â¹âºâ»âºâ»âºâºâ¼â½â¾â â¡â¢â£â¤â¥â¦â§âªâ«â¬â­â®â¯ââââââââââââââââââââââââââââââââ â¡â¥â¦â§â¨â©âªâ«â¬â­â®â¯â¸âââââââââââââââââ â¡â²â³â¶â·â¼â½âââââââ¦âââââ¼â½â¾â â¡â¢â£â¤â¥â¦â§âªâ«â¬â­â®â¯ââââââââââââââââââââââââââââââââ â¡â¥â¦â§â¨â©âªâ«â¬â­â®â¯â¸â°â±âðâð°âð©ð¹ðáÊáµâ¸á·ââ£âââ®êá²ãª!Â¡áâ·á­â¸ Ì£ âââ´ Ì/||â¨';
-  const chars = (latin + cyrillic + greek + katakana + hebrew + arabic + devanagari + thai + hangul + hanzi + symbols + superscript).split('');
+  const glyphRamp = '@#W$9876543210?!abc;:+=-,._ ';
+  const glyphCount = glyphRamp.length - 1;
+
   const renderFn = () => {
-    const strength = getStrength();
-    const spacing = 10 + (1 - strength) * 20;
-    if (strength <= 0) return;
+    const strength = Math.max(0, Math.min(1, getStrength()));
+    if (strength <= 0.01) return;
+
+    const width = glitchCanvas.width;
+    const height = glitchCanvas.height;
+    if (!width || !height) return;
+
+    const model = computeEffectsBlendModel(performance.now());
+    const blendChaos = Math.max(0, Math.min(1.25, model.chaos));
+    const baseCell = Math.round(19 - strength * 10 - blendChaos * 2.4);
+    const cell = Math.max(6, baseCell);
+    const jitter = 0.25 + strength * 1.25 + blendChaos * 0.9;
+    let source;
+
+    try {
+      source = gctx.getImageData(0, 0, width, height).data;
+    } catch (error) {
+      return;
+    }
+
+    const t = performance.now() * 0.001;
     gctx.save();
-    gctx.font = `bold ${spacing + (Math.random() - 0.5) * strength * 1.5}px monospace`;
-    gctx.fillStyle = `hsla(${Math.random() * 360}, 100%, 70%, ${0.8 * strength})`;
-    gctx.globalCompositeOperation = 'difference';
-    for (let y = 0; y < glitchCanvas.height; y += spacing) {
-      for (let x = 0; x < glitchCanvas.width; x += spacing) {
-        if (Math.random() < 0.5) {
-            const char = chars[Math.floor(Math.random() * chars.length)];
-            gctx.fillText(char, x, y);
+    gctx.globalCompositeOperation = model.modernWeight > 0.55 ? 'screen' : 'difference';
+    gctx.textBaseline = 'top';
+    gctx.font = `${Math.max(8, Math.round(cell * 0.94))}px Consolas, "Courier New", monospace`;
+
+    for (let y = 0; y < height; y += cell) {
+      for (let x = 0; x < width; x += cell) {
+        const waveX = Math.sin(t * (1.6 + model.modernWeight * 0.9) + y * 0.018) * jitter;
+        const waveY = Math.cos(t * (1.3 + model.legacyWeight * 0.8) + x * 0.02) * jitter;
+        const sx = Math.max(0, Math.min(width - 1, Math.floor(x + waveX * cell)));
+        const sy = Math.max(0, Math.min(height - 1, Math.floor(y + waveY * cell)));
+        const idx = (sy * width + sx) * 4;
+
+        const r = source[idx];
+        const g = source[idx + 1];
+        const b = source[idx + 2];
+        const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+        const noise = (Math.random() - 0.5) * (16 + strength * 34 + blendChaos * 30);
+        const mapped = Math.max(0, Math.min(255, luma + noise));
+        const glyphIndex = Math.max(0, Math.min(glyphCount, Math.floor((1 - mapped / 255) * glyphCount)));
+        const glyph = glyphRamp[glyphIndex];
+
+        const hue = (model.hue + x * 0.22 + y * 0.08 + (255 - mapped) * (0.32 + model.modernWeight * 0.26)) % 360;
+        const alpha = Math.max(0.16, Math.min(0.94, 0.2 + strength * 0.62 + blendChaos * 0.2 + (255 - mapped) / 560));
+        gctx.fillStyle = `hsla(${hue.toFixed(0)}, 96%, ${Math.max(38, mapped * 0.47).toFixed(0)}%, ${alpha.toFixed(3)})`;
+        gctx.fillText(glyph, x, y);
+
+        if (strength > 0.35 && Math.random() < 0.03 + strength * 0.05 + blendChaos * 0.03) {
+          gctx.fillText(glyph, x + cell * (0.12 + Math.random() * (0.2 + model.modernWeight * 0.25)), y);
         }
       }
     }
+
     gctx.restore();
   };
+
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
-
 function glitchFontBurnFactory(getStrength, isPersistent = false) {
   const phrases = ["GL1TCH", "BURN", "DATA", "CORRUPT", "X///Z", "SIGNAL",
                 "NEON", "CYBER", "PUNK", "GL1TCHPUNK", "404", "SYSFAIL",
@@ -2426,7 +2538,7 @@ function applyYouTubeWarpMotion(currentTime, hueStrength = 0) {
 }
 
 function triggerTimedEffect(def) {
-  const getStrength = () => effectAlphas[def.name] * masterOpacity;
+  const getStrength = () => getExtrapolatedEffectStrength(def.name, effectAlphas[def.name] * masterOpacity);
   const timedEffect = def.factory(getStrength);
   activeEffects.push(timedEffect);
 }
@@ -2436,13 +2548,13 @@ function applyMasterFilters() {
     const filters = [];
 
     // Hue is the global color pass for video and canvas effects.
-    const hueStrength = (effectAlphas['Hue/Color Cycle'] ?? 0) * masterOpacity;
+    const hueStrength = getExtrapolatedEffectStrength('Hue/Color Cycle', (effectAlphas['Hue/Color Cycle'] ?? 0) * masterOpacity);
     if (hueStrength > 0.01) {
       filters.push(`hue-rotate(${(hueStrength * 360).toFixed(2)}deg)`);
     }
 
     // B&W is a global filter; its slider reaches full grayscale at 75%.
-    const bwStrength = clamp01(effectAlphas['B&W Invert'] ?? 0);
+    const bwStrength = getExtrapolatedEffectStrength('B&W Invert', (effectAlphas['B&W Invert'] ?? 0) * masterOpacity);
     if (bwStrength > 0.01) {
       const inversionPoint = 0.75;
       const grayscale = Math.min(1, bwStrength / inversionPoint);
@@ -2658,7 +2770,7 @@ function updateContinuousEffectsCache() {
         const def = isDataBomb ? dataBombDef : (timedEffectsDefs.find(d => d.name === name));
         
         if (alpha > 0 && !hasEffect && def?.factory) {
-            const getStrength = () => effectAlphas[name] * masterOpacity;
+          const getStrength = () => getExtrapolatedEffectStrength(name, effectAlphas[name] * masterOpacity);
             continuousEffectCache[name] = def.factory(getStrength, true);
             activeEffects.push(continuousEffectCache[name]);
         } else if (alpha === 0 && hasEffect) {
@@ -2919,23 +3031,11 @@ let aiWarpHue = 0;
 let cachedAiWarpState = { hue: -999, largeFreq: -999, smallFreq: -999, distortion: -999 };
 function updateAiWarpParameters() {
   const currentTime = performance.now();
-  const hueStrength = (effectAlphas['Hue/Color Cycle'] ?? 0) * masterOpacity;
-  const mouseOffsetX = techArtistMouse.x - 0.5;
-  const mouseOffsetY = techArtistMouse.y - 0.5;
-  const velocityMag = Math.min(1.5, Math.hypot(techArtistVelocity.x, techArtistVelocity.y));
-  const cursorEnergy = Math.min(1.4, Math.hypot(mouseOffsetX, mouseOffsetY) * 1.8);
-  const localPaletteEnergy = activePlaybackMode === 'local'
-    ? localArtworkPalette.energy * (currentLocalMediaKind === 'audio' ? 0.88 : 0.42)
-    : 0;
-  const localHueBias = activePlaybackMode === 'local'
-    ? localArtworkPalette.primaryHue * 0.24 + localArtworkPalette.secondaryHue * 0.08
-    : 0;
-  const warpEnergy = hueStrength * 0.85 + velocityMag * 0.75 + cursorEnergy * 0.5 + masterBeat * 0.35 + localPaletteEnergy;
-  const baseHue = (currentTime * 0.02) % 360;
-  aiWarpHue = (baseHue * 0.45 + hueStrength * 260 + velocityMag * 70 + cursorEnergy * 50 + localHueBias) % 360;
+  const model = computeEffectsBlendModel(currentTime);
+  aiWarpHue = model.hue;
 
   if (feTurbulenceLarge) {
-    const largeFreq = Math.max(0.0005, 0.0016 + Math.sin(currentTime / 14000 + cursorEnergy * 1.4) * 0.0009 + warpEnergy * 0.0009);
+    const largeFreq = model.largeFrequency;
     if (Math.abs(largeFreq - cachedAiWarpState.largeFreq) > 0.00001) {
       feTurbulenceLarge.setAttribute('baseFrequency', largeFreq.toFixed(4));
       cachedAiWarpState.largeFreq = largeFreq;
@@ -2943,7 +3043,7 @@ function updateAiWarpParameters() {
   }
 
   if (feTurbulenceSmall) {
-    const smallFreq = Math.max(0.005, 0.018 + Math.cos(currentTime / 6500 - velocityMag * 2.0) * 0.009 + Math.sin(currentTime / 2100 + cursorEnergy * 4.0) * 0.003 + warpEnergy * 0.009);
+    const smallFreq = model.smallFrequency;
     if (Math.abs(smallFreq - cachedAiWarpState.smallFreq) > 0.00001) {
       feTurbulenceSmall.setAttribute('baseFrequency', smallFreq.toFixed(4));
       cachedAiWarpState.smallFreq = smallFreq;
@@ -2956,19 +3056,15 @@ function updateAiWarpParameters() {
   }
 
   if (feDisplacement) {
-    const warpPulse = (Math.sin(currentTime * 0.001) + 1) / 2;
-    const crunchWave = (Math.sin(currentTime * 0.00062 + 1.4) + 1) / 2;
-    const distortion = 10 + crunchWave * 16 + warpPulse * 12 + warpEnergy * 26 + masterBeat * 10;
-    const distortionInt = distortion.toFixed(0);
+    const distortion = model.distortion;
     if (Math.abs(distortion - cachedAiWarpState.distortion) > 0.5) {
-      feDisplacement.setAttribute('scale', distortionInt);
+      feDisplacement.setAttribute('scale', distortion.toFixed(0));
       cachedAiWarpState.distortion = distortion;
     }
   }
 
-  applyYouTubeWarpMotion(currentTime, hueStrength);
+  applyYouTubeWarpMotion(currentTime, getExtrapolatedEffectStrength('Hue/Color Cycle', (effectAlphas['Hue/Color Cycle'] ?? 0) * masterOpacity));
 }
-
 function refreshEffectsLoop() {
   const now = performance.now();
   if (document.hidden || (performanceProfile.effectsIntervalMs > 0 && now - lastEffectsDrawTime < performanceProfile.effectsIntervalMs)) {
@@ -3055,7 +3151,7 @@ function persistentAutoGlitchLoop() {
   activeEffects = []; // Always clear effects for a clean state
   if (isAutoGlitching) {
     timedEffectsDefs.forEach(def => {
-      const getStrength = () => effectAlphas[def.name] * masterOpacity;
+      const getStrength = () => getExtrapolatedEffectStrength(def.name, effectAlphas[def.name] * masterOpacity);
       const persistentEffectFn = def.factory(getStrength, true);
       activeEffects.push(persistentEffectFn);
     });
