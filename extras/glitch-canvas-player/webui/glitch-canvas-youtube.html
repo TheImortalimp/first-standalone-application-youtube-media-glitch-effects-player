@@ -1103,38 +1103,44 @@ function computeEffectsBlendModel(time = performance.now()) {
   const vhs = (effectAlphas?.['VHS Glitch'] ?? 0) * masterOpacity;
   const scanlines = (effectAlphas?.['Scanlines'] ?? 0) * masterOpacity;
   const ascii = (effectAlphas?.['ASCII'] ?? 0) * masterOpacity;
+  const fontBurn = (effectAlphas?.['Font Burn'] ?? 0) * masterOpacity;
+  const gemini = (effectAlphas?.['Gemini Bomb'] ?? 0) * masterOpacity;
+  const techArtist = (effectAlphas?.['Tech Artist'] ?? 0) * masterOpacity;
 
-  const stackDensity = Math.max(0, Math.min(1, (dataBands + vhs + scanlines + ascii) / 4));
+  const stackDensity = clamp01((dataBands + vhs + scanlines + ascii + fontBurn + gemini + techArtist) / 7);
 
   const mouseX = (typeof techArtistMouse !== 'undefined' ? techArtistMouse.x : 0.5) - 0.5;
   const mouseY = (typeof techArtistMouse !== 'undefined' ? techArtistMouse.y : 0.5) - 0.5;
   const velX = (typeof techArtistVelocity !== 'undefined' ? techArtistVelocity.x : 0);
   const velY = (typeof techArtistVelocity !== 'undefined' ? techArtistVelocity.y : 0);
-  const velocityMag = Math.min(1.5, Math.hypot(velX, velY));
-  const cursorEnergy = Math.min(1.4, Math.hypot(mouseX, mouseY) * 1.9);
-  const beatEnergy = typeof masterBeat === 'number' ? masterBeat : 0;
+  const velocityMag = Math.min(1.65, Math.hypot(velX, velY));
+  const cursorEnergy = Math.min(1.6, Math.hypot(mouseX, mouseY) * 2.0);
+  const beatEnergy = typeof masterBeat === 'number' ? clamp01(masterBeat) : 0;
 
-  const baseHue = (time * 0.02) % 360;
-  const legacyHue = (baseHue * 0.5 + hue * 260) % 360;
-  const modernHue = (baseHue * 0.45 + hue * 260 + velocityMag * 70 + cursorEnergy * 48 + beatEnergy * 26) % 360;
+  const phase = time * 0.001;
+  const pulseA = (Math.sin(phase * 1.07) + 1) * 0.5;
+  const pulseB = (Math.cos(phase * 0.73 + 1.2) + 1) * 0.5;
+  const pulse = clamp01(0.58 * pulseA + 0.42 * pulseB);
 
-  const legacyPulse = (Math.sin(time * 0.0018) + 1) / 2;
-  const legacyDist = 15 + legacyPulse * 35 + hue * 45;
-
-  const warpEnergy = hue * 0.85 + velocityMag * 0.75 + cursorEnergy * 0.5 + beatEnergy * 0.45 + stackDensity * 0.4;
-  const warpPulse = (Math.sin(time * 0.001) + 1) / 2;
-  const crunchWave = (Math.sin(time * 0.00062 + 1.4) + 1) / 2;
-  const modernDist = 10 + crunchWave * 16 + warpPulse * 12 + warpEnergy * 26 + beatEnergy * 10;
-
-  const legacyLarge = Math.max(0.0005, 0.0020 + Math.sin(time / 9000) * 0.0010 + hue * 0.0014);
-  const modernLarge = Math.max(0.0005, 0.0016 + Math.sin(time / 14000 + cursorEnergy * 1.4) * 0.0009 + warpEnergy * 0.0009);
-  const legacySmall = Math.max(0.005, 0.014 + Math.cos(time / 4300) * 0.006 + hue * 0.014);
-  const modernSmall = Math.max(0.005, 0.018 + Math.cos(time / 6500 - velocityMag * 2.0) * 0.009 + Math.sin(time / 2100 + cursorEnergy * 4.0) * 0.003 + warpEnergy * 0.009);
-
-  const legacyWeight = Math.max(0.18, Math.min(0.82, 0.58 - stackDensity * 0.24 - velocityMag * 0.16 + (1 - hue) * 0.12));
+  const legacyWeight = clamp01(0.56 - stackDensity * 0.24 - velocityMag * 0.14 + (1 - hue) * 0.16);
   const modernWeight = 1 - legacyWeight;
 
+  const baseHue = (time * 0.0185) % 360;
+  const legacyHue = (baseHue * 0.52 + hue * 250 + pulse * 24) % 360;
+  const modernHue = (baseHue * 0.46 + hue * 285 + velocityMag * 72 + cursorEnergy * 56 + beatEnergy * 35) % 360;
+
+  const warpEnergy = hue * 0.84 + velocityMag * 0.78 + cursorEnergy * 0.55 + beatEnergy * 0.52 + stackDensity * 0.55;
+  const legacyLarge = Math.max(0.0005, 0.0018 + Math.sin(time / 9200) * 0.0009 + pulse * 0.0006 + hue * 0.0011);
+  const modernLarge = Math.max(0.0005, 0.0014 + Math.sin(time / 12500 + cursorEnergy * 1.5) * 0.0011 + warpEnergy * 0.0010);
+  const legacySmall = Math.max(0.005, 0.013 + Math.cos(time / 4500) * 0.006 + pulse * 0.004 + hue * 0.013);
+  const modernSmall = Math.max(0.005, 0.019 + Math.cos(time / 6200 - velocityMag * 2.1) * 0.01 + Math.sin(time / 2000 + cursorEnergy * 4.1) * 0.0035 + warpEnergy * 0.0105);
+
+  const legacyDist = 12 + pulse * 26 + hue * 38;
+  const modernDist = 9 + pulse * 15 + warpEnergy * 30 + beatEnergy * 13;
+
   const blend = (a, b) => a * legacyWeight + b * modernWeight;
+
+  const chaos = Math.min(1.7, stackDensity * 0.72 + modernWeight * 0.48 + beatEnergy * 0.34 + cursorEnergy * 0.18 + pulse * 0.22);
 
   return {
     legacyWeight,
@@ -1143,11 +1149,13 @@ function computeEffectsBlendModel(time = performance.now()) {
     cursorEnergy,
     velocityMag,
     beatEnergy,
+    pulse,
+    phase,
     hue: blend(legacyHue, modernHue),
     largeFrequency: blend(legacyLarge, modernLarge),
     smallFrequency: blend(legacySmall, modernSmall),
     distortion: blend(legacyDist, modernDist),
-    chaos: Math.max(0, Math.min(1.4, stackDensity * 0.7 + modernWeight * 0.4 + beatEnergy * 0.3 + cursorEnergy * 0.15))
+    chaos
   };
 }
 
@@ -1158,26 +1166,36 @@ function getExtrapolatedEffectStrength(effectName, fallbackStrength) {
   const base = clamp01(rawFallback);
   const model = computeEffectsBlendModel(performance.now());
 
-  const profileByEffect = {
-    'ASCII': { legacy: 0.06, chaos: 0.2, beat: 0.08 },
-    'Data Bands': { legacy: 0.04, chaos: 0.18, beat: 0.05 },
-    'VHS Glitch': { legacy: 0.09, chaos: 0.14, beat: 0.1 },
-    'Scanlines': { legacy: 0.08, chaos: 0.1, beat: 0.04 },
-    'Hue/Color Cycle': { legacy: 0.05, chaos: 0.12, beat: 0.12 },
-    'B&W Invert': { legacy: 0.08, chaos: 0.04, beat: 0.03 },
-    'Data Bomb': { legacy: 0.03, chaos: 0.22, beat: 0.16 }
+  const profiles = {
+    'Neon Grad': { legacy: 0.04, chaos: 0.11, beat: 0.07, motion: 0.06 },
+    'Scanlines': { legacy: 0.08, chaos: 0.10, beat: 0.05, motion: 0.04 },
+    'Flash': { legacy: 0.02, chaos: 0.20, beat: 0.17, motion: 0.10 },
+    'HSL Rainbow': { legacy: 0.05, chaos: 0.13, beat: 0.12, motion: 0.09 },
+    'ASCII': { legacy: 0.06, chaos: 0.20, beat: 0.08, motion: 0.08 },
+    'Font Burn': { legacy: 0.08, chaos: 0.24, beat: 0.12, motion: 0.16 },
+    'Strobe': { legacy: 0.02, chaos: 0.28, beat: 0.18, motion: 0.10 },
+    'Gemini Bomb': { legacy: 0.10, chaos: 0.30, beat: 0.17, motion: 0.18 },
+    'Tech Artist': { legacy: 0.07, chaos: 0.26, beat: 0.12, motion: 0.14 },
+    'Data Bands': { legacy: 0.05, chaos: 0.20, beat: 0.07, motion: 0.11 },
+    'VHS Glitch': { legacy: 0.09, chaos: 0.17, beat: 0.11, motion: 0.10 },
+    'Hue/Color Cycle': { legacy: 0.05, chaos: 0.12, beat: 0.13, motion: 0.09 },
+    'B&W Invert': { legacy: 0.07, chaos: 0.05, beat: 0.03, motion: 0.03 },
+    'Data Bomb': { legacy: 0.04, chaos: 0.24, beat: 0.18, motion: 0.16 }
   };
-  const profile = profileByEffect[effectName] || { legacy: 0.05, chaos: 0.12, beat: 0.08 };
+  const profile = profiles[effectName] || { legacy: 0.05, chaos: 0.12, beat: 0.08, motion: 0.08 };
 
-  const blendedBase = base * (0.7 + model.modernWeight * 0.38 + model.stackDensity * 0.22);
-  const extrapolated = blendedBase
+  const temporal = 0.5 + 0.5 * Math.sin(model.phase * (1.05 + model.modernWeight * 0.55));
+  const curvedBase = Math.pow(base, 0.82 + model.legacyWeight * 0.14);
+  const baseLift = curvedBase * (0.68 + model.modernWeight * 0.42 + model.stackDensity * 0.26);
+
+  const extrapolated = baseLift
     + model.legacyWeight * profile.legacy
     + model.chaos * profile.chaos
-    + model.beatEnergy * profile.beat;
+    + model.beatEnergy * profile.beat
+    + temporal * profile.motion;
 
   return clamp01(extrapolated);
 }
-
 function glitchASCIIArtOverlayFactory(getStrength, isPersistent = false) {
   const glyphRamp = '@#W$9876543210?!abc;:+=-,._ ';
   const glyphCount = glyphRamp.length - 1;
@@ -1244,809 +1262,84 @@ function glitchASCIIArtOverlayFactory(getStrength, isPersistent = false) {
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
 function glitchFontBurnFactory(getStrength, isPersistent = false) {
-  const phrases = ["GL1TCH", "BURN", "DATA", "CORRUPT", "X///Z", "SIGNAL",
-                "NEON", "CYBER", "PUNK", "GL1TCHPUNK", "404", "SYSFAIL",
-                "HACK", "BYTE", "V1RUS", "NULL", "OVERCLOCK", "FATAL", "REBOOT",
-                "MATRIX", "N3T", "DECRYPT", "ENCRYPT", "CRASH", "WIRED", "PIXEL",
-                "NOISE", "ERROR", "FREQ", "JACK IN", "DEFRAG", "MEMORY LEAK",
-                "BINARY", "CODEX", "SYNTH", "DYSTOPIA", "FUTURE", "NEXUS",
-                "NAN0", "AI", "ROGUE", "MOD", "PATCH", "EXE", "SYS32",
-                "OVERRIDE", "REZ", "SHADOWRUN", "ICE", "DECK", "NETRUN",
-                "CYBERNETIC", "AUG", "CHROMED", "WIRED", "GRID", "GHOST",
-                "Z3R0", "1MMORTAL", "IMPLANT", "SPLICER", "SYNAPSE",
-                "GL1TCHWAVE", "FREQSHIFT", "DATADIVE", "NEONCORE",
-                "V1RTUAL", "D3CRYPT", "SPECTRE", "PHREAK", "TERMINAL",
-                "PROTOCOL", "SUBROUTINE", "DDoS", "ROOTKIT", "SYSOP",
-                "FIREWALL", "BLACK ICE", "CYBERSPACE", "GLITCHMODE",
-                "BYTECRASH", "MEMFRAG", "VIRAL", "C0DEX", "SYNTHWAVE",
-                "RETROBYTE", "PIXELDUST", "WIREFRAME", "N3ON", "DARKNET",
-                "HARDLINE", "UPLINK", "DOWNLINK", "REPLICANT", "VOIDLOOP",
-                "HYPERLINK", "QUANTUM", "TELEPORT", "SINGULARITY",
-                "ECHO", "MIRAGE", "VAPOR", "HALFLIFE", "PHANTOM",
-                "OVERFLOW", "ZEROZONE", "DRAGONFIRE", "NOVA", "ZENITH",
-                "APEX", "INFINITY", "OMEGA", "AURORA", "BEACON",
-                "PULSAR", "COSMOS", "ECLIPSE", "NIGHTFALL", "SOLSTICE",
-                "EQUINOX", "CELESTIAL", "ETHER", "GRAVITY", "UNIVERSE",
-                "HYPERNOVA", "SUPERNOVA", "STARFALL", "GALACTIC",
-                "ASTEROID", "CONSTELLATION", "ORION", "ANDROMEDA",
-                "CASSIOPEIA", "POLARIS", "SIRIUS", "NEBULA", "QUASAR",
-                "BLACKHOLE", "EVENTHORIZON", "ANTIMATTER", "DARKENERGY",
-                "SPACEFRACTURE", "TIMEWARP", "PARADOX", "RECURSION",
-                "ENTROPY", "ANOMALY", "DISTORTION", "FLUX", "EQUILIBRIUM",
-                "CASCADE", "RESONANCE", "SPECTRUM", "VIBRATION",
-                "OSCILLATION", "FREQUENCY", "AMPLITUDE", "WAVELENGTH",
-                "HARMONIC", "MODULATION", "DEMODULATE", "TRANSDUCER",
-                "AMPLIFIER", "OSCILLATOR", "REFRACTION", "DIFFRACTION",
-                "POLARIZATION", "INTERFERENCE", "COHERENCE", "LUMINESCENCE",
-                "PHOSPHORESCENCE", "SCINTILLATION", "CHROMATIC", "ACHROMATIC",
-                "PRISM", "KALEIDOSCOPE", "SPECTRAL", "HOLOGRAPHIC",
-                "OPTICAL", "QUANTUMDOT", "PIXELSHIFT", "RESOLUTION",
-                "ANTIALIAS", "TEXTUREMAP", "SHADING", "RENDERING",
-                "RAYS", "TRACING", "FRACTAL", "TESSELLATION", "VORONOI",
-                "ALGORITHM", "HEURISTIC", "ITERATION", "FUNCTION",
-                "SUBROUTINE", "PARAMETER", "VARIABLE", "CONSTANT",
-                "OPERATOR", "SYNTAX", "SEMANTIC", "LEXICAL", "PARSER",
-                "COMPILER", "INTERPRETER", "DEBUGGER", "PROFILER",
-                "REPOSITORY", "VERSIONING", "COMMIT", "BRANCH", "MERGE",
-                "FORK", "PULLREQUEST", "DEPLOYMENT", "AUTOMATION",
-                "INTEGRATION", "VALIDATION", "TESTING", "MONITORING",
-                "LOGGING", "ANALYSIS", "OPTIMIZATION", "SCALABILITY",
-                "RESILIENCE", "REDUNDANCY", "BACKUP", "RECOVERY",
-                "AUTHENTICATION", "AUTHORIZATION", "ENCRYPTION",
-                "DECRYPTION", "HASHTAG", "SALT", "KEY", "CERTIFICATE",
-                "PROTOCOL", "ENDPOINT", "FIREWALL", "INTRUSION",
-                "VULNERABILITY", "EXPLOIT", "MALWARE", "RANSOMWARE",
-                "PHISHING", "SPAM", "DDOS", "BOTNET", "SECURITY",
-                "PRIVACY", "ANONYMITY", "TRUST", "CONSENT", "TRANSPARENCY",
-                "BLOCKCHAIN", "CRYPTOCURRENCY", "SMARTCONTRACT",
-                "DECENTRALIZED", "DISTRIBUTED", "CONSENSUS", "LEDGER",
-                "MINING", "STAKING", "FORKING", "SHARDING", "SCALABLE",
-                "IMMUTABLE", "AUDITABLE", "VERIFIABLE", "TRUSTLESS",
-                "ORACLE", "DAO", "WEB3", "METAVERSE", "AVATAR",
-                "NFT", "TOKEN", "SMARTASSET", "DIGITALART", "COLLECTIBLE",
-                "GAMIFICATION", "VIRTUALREALITY", "AUGMENTEDREALITY",
-                "MIXEDREALITY", "IMMERSION", "PRESENCE", "INTERACTION",
-                "TELEPRESENCE", "TELEMETRY", "SIMULATION", "MODELING",
-                "ANALYTICS", "VISUALIZATION", "DATAMINING", "MACHINELEARNING",
-                "ARTIFICIALINTELLIGENCE", "NEURALNETWORK", "DEEPLEARNING",
-                "ALGORITHM", "PREDICTION", "CLASSIFICATION", "REGRESSION",
-                "CLUSTERING", "RECOMMENDATION", "AUTOMATION", "ROBOTICS",
-                "CYBERNETICS", "BIONICS", "ENHANCEMENT", "TRANSHUMANISM",
-                "SINGULARITY", "UTOPIA", "DYSTOPIA", "POSTAPOCALYPTIC",
-                "SURVEILLANCE", "CONTROL", "RESISTANCE", "HACKTIVISM",
-                "ANARCHY", "REVOLUTION", "EVOLUTION", "ADAPTATION",
-                "RESILIENCE", "SUSTAINABILITY", "REGENERATION", "RENEWAL",
-                "EMERGENT", "SYNERGY", "HOLISTIC", "CONNECTEDNESS",
-                "INTERDEPENDENCE", "GLOBALIZATION", "LOCALIZATION",
-                "COMMUNITY", "COLLABORATION", "OPENSOURCE", "CREATIVITY",
-                "INNOVATION", "DISRUPTION", "TRANSFORMATION", "ADAPTABILITY",
-                "AGILITY", "FLEXIBILITY", "SCALABILITY", "EFFICIENCY",
-                "OPTIMIZATION", "AUTOMATION", "INTELLIGENCE", "WISDOM",
-                "KNOWLEDGE", "UNDERSTANDING", "AWARENESS", "CONSCIOUSNESS",
-                "PERCEPTION", "SENSATION", "EMOTION", "FEELING",
-                "INTUITION", "INSPIRATION", "VISION", "DREAM", "IMAGINATION",
-                "FANTASY", "REALITY", "ILLUSION", "PERCEPTION", "SUBJECTIVE",
-                "OBJECTIVE", "QUANTIFIABLE", "QUALITATIVE", "MEASURABLE",
-                "EMPIRICAL", "THEORETICAL", "ABSTRACT", "CONCRETE",
-                "VIRTUAL", "DIGITAL", "ANALOG", "HYBRID", "PHYSICAL",
-                "BIOLOGICAL", "CHEMICAL", "NUCLEAR", "ATOMIC",
-                "SUBATOMIC", "QUANTUM", "COSMOLOGICAL", "GEOLOGICAL",
-                "ENVIRONMENTAL", "SOCIAL", "POLITICAL", "ECONOMIC",
-                "CULTURAL", "HISTORICAL", "PHILOSOPHICAL", "PSYCHOLOGICAL",
-                "SPIRITUAL", "ETHICAL", "MORAL", "LEGAL", "JUSTICE",
-                "EQUALITY", "LIBERTY", "FREEDOM", "RESPONSIBILITY",
-                "ACCOUNTABILITY", "TRANSPARENCY", "HONESTY", "INTEGRITY",
-                "TRUSTWORTHINESS", "RELIABILITY", "CONSISTENCY",
-                "PREDICTABILITY", "CERTAINTY", "UNCERTAINTY",
-                "AMBIGUITY", "COMPLEXITY", "CHAOS", "ORDER", "STRUCTURE",
-                "PATTERN", "REPETITION", "VARIATION", "DIVERSITY",
-                "UNITY", "HARMONY", "BALANCE", "EQUILIBRIUM",
-                "STABILITY", "CHANGE", "TRANSFORMATION", "EVOLUTION",
-                "PROGRESS", "DECAY", "ENTROPY", "RENEWAL", "REGENERATION",
-                "RESILIENCE", "SUSTAINABILITY", "FLOURISHING", "THRIVING",
-                "WELLBEING", "HAPPINESS", "FULFILLMENT", "MEANING",
-                "PURPOSE", "CONNECTION", "BELONGING", "LOVE",
-                "COMPASSION", "EMPATHY", "KINDNESS", "GENEROSITY",
-                "GRATITUDE", "JOY", "PEACE", "SERENITY", "TRANQUILITY",
-                "CONTENTMENT", "SATISFACTION", "BLISS", "ECSTASY",
-                "NIRVANA", "ENLIGHTENMENT", "TRANSCENDENCE", "DIVINITY",
-                "ETERNITY", "INFINITUDE", "LIMITLESSNESS", "UNBOUNDEDNESS",
-                "UNIVERSALITY", "ONENESS", "WHOLENESS", "COMPLETENESS",
-                "PERFECTION", "IDEALITY", "BEAUTY", "SUBLIMITY",
-                "AWE", "WONDER", "MYSTERY", "ENCHANTMENT", "MAGIC",
-                "SERENDIPITY", "COINCIDENCE", "SYNCHRONICITY",
-                "DESTINY", "FATE", "KARMA", "REINCARNATION",
-                "IMMORTALITY", "TIMELESSNESS", "INFINITEPOTENTIAL",
-                "UNCONDITIONAL", "UNBREAKABLE", "INDESTRUCTIBLE",
-                "UNSTOPPABLE", "INVINCIBLE", "UNCONQUERABLE",
-                "UNYIELDING", "UNWAVERING", "STEADFAST", "RESOLUTE",
-                "DETERMINED", "PERSISTENT", "PERSEVERING", "TENACIOUS",
-                "RELENTLESS", "UNREMITTING", "INEXORABLE", "UNCOMPROMISING",
-                "AUTHENTIC", "GENUINE", "SINCERE", "TRUE", "REAL",
-                "LEGITIMATE", "VALID", "VERIFIABLE", "TRUSTED",
-                "REPUTABLE", "RESPECTED", "ADMIRED", "HONORED",
-                "VENERATED", "REVERED", "EXALTED", "GLORIFIED",
-                "SANCTIFIED", "HOLY", "SACRED", "DIVINE", "BLESSED",
-                "ENLIGHTENED", "AWAKENED", "LIBERATED", "EMANCIPATED",
-                "EMPOWERED", "INSPIRED", "MOTIVATED", "DRIVEN",
-                "PASSIONATE", "ZEALOUS", "ARDENT", "FERVENT",
-                "ENTHUSIASTIC", "EXCITED", "THRILLED", "ELATED",
-                "JOYFUL", "RADIANT", "ILLUMINATED", "BRILLIANT",
-                "SHINING", "GLOWING", "SPARKLING", "DAZZLING",
-                "MESMERIZING", "CAPTIVATING", "ENCHANTING", "FASCINATING",
-                "INTRIGUING", "MYSTERIOUS", "SEDUCTIVE", "ALLURING",
-                "TEMPTING", "IRRESISTIBLE", "UNFORGETTABLE", "MEMORABLE",
-                "ICONIC", "LEGENDARY", "EPIC", "MONUMENTAL",
-                "HISTORIC", "SIGNIFICANT", "IMPORTANT", "ESSENTIAL",
-                "CRUCIAL", "VITAL", "NECESSARY", "INDISPENSABLE",
-                "INVALUABLE", "PRICELESS", "TIMELESS", "ETERNAL",
-                "PERMANENT", "ENDURING", "LASTING", "ABIDING",
-                "UNCHANGING", "CONSTANT", "STABLE", "SECURE",
-                "SAFE", "PROTECTED", "SHIELDED", "GUARDED",
-                "DEFENDED", "FORTIFIED", "INVULNERABLE", "IMPREGNABLE",
-                "RESISTANT", "DURABLE", "ROBUST", "STRONG",
-                "POWERFUL", "MIGHTY", "FORCEFUL", "POTENT",
-                "VIRULENT", "TOXIC", "LETHAL", "FATAL", "DANGEROUS",
-                "HAZARDOUS", "PERILOUS", "RISKY", "UNSAFE", "VULNERABLE",
-                "EXPOSED", "DEFENSELESS", "UNPROTECTED", "HELPLESS",
-                "POWERLESS", "WEAK", "FRAIL", "FRAGILE", "BRITTLE",
-                "DELICATE", "FINE", "THIN", "SLENDER", "LIGHT",
-                "AIRY", "ETHEREAL", "GOSSAMER", "TRANSPARENT",
-                "OPAQUE", "LUCID", "CLEAR", "VISIBLE", "HIDDEN",
-                "SECRET", "CLANDESTINE", "COVERT", "SURREPTITIOUS",
-                "FURTIVE", "STEALTHY", "SNEAKY", "SLY", "CRAFTY",
-                "CUNNING", "INGENIOUS", "CLEVER", "SHREWD", "ASTUTE",
-                "SAGACIOUS", "WISE", "PRUDENT", "DISCREET", "CAUTIOUS",
-                "CIRCUMSPECT", "VIGILANT", "ALERT", "AWARE", "MINDFUL",
-                "CONSCIENTIOUS", "DILIGENT", "ASSIDUOUS", "SEDULOUS",
-                "INDUSTRIOUS", "PRODUCTIVE", "EFFICIENT", "ORGANIZED",
-                "SYSTEMATIC", "METHODICAL", "LOGICAL", "RATIONAL",
-                "REASONABLE", "SENSIBLE", "PRACTICAL", "REALISTIC",
-                "DOWNTOEARTH", "GROUNDED", "ANCHORED", "ROOTED",
-                "ESTABLISHED", "ENTRENCHED", "INGRAINED", "DEEPLYHELD",
-                "FUNDAMENTAL", "BASIC", "SIMPLE", "EASY", "STRAIGHTFORWARD",
-                "UNCOMPLICATED", "UNADORNED", "PLAIN", "MODEST",
-                "HUMBLE", "MEEK", "GENTLE", "KIND", "COMPASSIONATE",
-                "EMPATHETIC", "CARING", "NURTURING", "SUPPORTIVE",
-                "ENCOURAGING", "INSPIRING", "UPLIFTING", "POSITIVETHINKING",
-                "OPTIMISTIC", "HOPEFUL", "CONFIDENT", "ASSURED",
-                "CERTAIN", "SURE", "DEFINITE", "ABSOLUTE", "UNQUESTIONABLE",
-                "IRREFUTABLE", "INCONTROVERTIBLE", "UNDENIABLE",
-                "MANIFEST", "EVIDENT", "APPARENT", "OBVIOUS", "SELF-EVIDENT",
-                "CLEARCUT", "UNAMBIGUOUS", "PRECISE", "ACCURATE",
-                "EXACT", "CORRECT", "TRUE", "VALID", "SOUND",
-                "RELIABLE", "TRUSTWORTHY", "FAITHFUL", "LOYAL", 
-                "HYPERLINK", "QUANTUM", "TELEPORT", "SINGULARITY",
-                "ECHO", "MIRAGE", "VAPOR", "HALFLIFE", "PHANTOM",
-                "OVERFLOW", "ZEROZONE", "DRAGONFIRE", "NOVA", "ZENITH",
-                "APEX", "INFINITY", "OMEGA", "AURORA", "BEACON",
-                "PULSAR", "COSMOS", "ECLIPSE", "NIGHTFALL", "SOLSTICE",
-                "EQUINOX", "CELESTIAL", "ETHER", "GRAVITY", "UNIVERSE",
-                "HYPERNOVA", "SUPERNOVA", "STARFALL", "GALACTIC",
-                "ASTEROID", "CONSTELLATION", "ORION", "ANDROMEDA",
-                "CASSIOPEIA", "POLARIS", "SIRIUS", "NEBULA", "QUASAR",
-                "BLACKHOLE", "EVENTHORIZON", "ANTIMATTER", "DARKENERGY",
-                "SPACEFRACTURE", "TIMEWARP", "PARADOX", "RECURSION",
-                "ENTROPY", "ANOMALY", "DISTORTION", "FLUX", "EQUILIBRIUM",
-                "CASCADE", "RESONANCE", "SPECTRUM", "VIBRATION",
-                "OSCILLATION", "FREQUENCY", "AMPLITUDE", "WAVELENGTH",
-                "HARMONIC", "MODULATION", "DEMODULATE", "TRANSDUCER",
-                "AMPLIFIER", "OSCILLATOR", "REFRACTION", "DIFFRACTION",
-                "POLARIZATION", "INTERFERENCE", "COHERENCE", "LUMINESCENCE",
-                "PHOSPHORESCENCE", "SCINTILLATION", "CHROMATIC", "ACHROMATIC",
-                "PRISM", "KALEIDOSCOPE", "SPECTRAL", "HOLOGRAPHIC",
-                "OPTICAL", "QUANTUMDOT", "PIXELSHIFT", "RESOLUTION",
-                "ANTIALIAS", "TEXTUREMAP", "SHADING", "RENDERING",
-                "RAYS", "TRACING", "FRACTAL", "TESSELLATION", "VORONOI",
-                "ALGORITHM", "HEURISTIC", "ITERATION", "FUNCTION",
-                "SUBROUTINE", "PARAMETER", "VARIABLE", "CONSTANT",
-                "OPERATOR", "SYNTAX", "SEMANTIC", "LEXICAL", "PARSER",
-                "COMPILER", "INTERPRETER", "DEBUGGER", "PROFILER",
-                "REPOSITORY", "VERSIONING", "COMMIT", "BRANCH", "MERGE",
-                "FORK", "PULLREQUEST", "DEPLOYMENT", "AUTOMATION",
-                "INTEGRATION", "VALIDATION", "TESTING", "MONITORING",
-                "LOGGING", "ANALYSIS", "OPTIMIZATION", "SCALABILITY",
-                "RESILIENCE", "REDUNDANCY", "BACKUP", "RECOVERY",
-                "AUTHENTICATION", "AUTHORIZATION", "ENCRYPTION",
-                "DECRYPTION", "HASHTAG", "SALT", "KEY", "CERTIFICATE",
-                "PROTOCOL", "ENDPOINT", "FIREWALL", "INTRUSION",
-                "VULNERABILITY", "EXPLOIT", "MALWARE", "RANSOMWARE",
-                "PHISHING", "SPAM", "DDOS", "BOTNET", "SECURITY",
-                "PRIVACY", "ANONYMITY", "TRUST", "CONSENT", "TRANSPARENCY",
-                "BLOCKCHAIN", "CRYPTOCURRENCY", "SMARTCONTRACT",
-                "DECENTRALIZED", "DISTRIBUTED", "CONSENSUS", "LEDGER",
-                "MINING", "STAKING", "FORKING", "SHARDING", "SCALABLE",
-                "IMMUTABLE", "AUDITABLE", "VERIFIABLE", "TRUSTLESS",
-                "ORACLE", "DAO", "WEB3", "METAVERSE", "AVATAR",
-                "NFT", "TOKEN", "SMARTASSET", "DIGITALART", "COLLECTIBLE",
-                "GAMIFICATION", "VIRTUALREALITY", "AUGMENTEDREALITY",
-                "MIXEDREALITY", "IMMERSION", "PRESENCE", "INTERACTION",
-                "TELEPRESENCE", "TELEMETRY", "SIMULATION", "MODELING",
-                "ANALYTICS", "VISUALIZATION", "DATAMINING", "MACHINELEARNING",
-                "ARTIFICIALINTELLIGENCE", "NEURALNETWORK", "DEEPLEARNING",
-                "ALGORITHM", "PREDICTION", "CLASSIFICATION", "REGRESSION",
-                "CLUSTERING", "RECOMMENDATION", "AUTOMATION", "ROBOTICS",
-                "CYBERNETICS", "BIONICS", "ENHANCEMENT", "TRANSHUMANISM",
-                "SINGULARITY", "UTOPIA", "DYSTOPIA", "POSTAPOCALYPTIC",
-                "SURVEILLANCE", "CONTROL", "RESISTANCE", "HACKTIVISM",
-                "ANARCHY", "REVOLUTION", "EVOLUTION", "ADAPTATION",
-                "RESILIENCE", "SUSTAINABILITY", "REGENERATION", "RENEWAL",
-                "EMERGENT", "SYNERGY", "HOLISTIC", "CONNECTEDNESS",
-                "INTERDEPENDENCE", "GLOBALIZATION", "LOCALIZATION",
-                "COMMUNITY", "COLLABORATION", "OPENSOURCE", "CREATIVITY",
-                "INNOVATION", "DISRUPTION", "TRANSFORMATION", "ADAPTABILITY",
-                "AGILITY", "FLEXIBILITY", "SCALABILITY", "EFFICIENCY",
-                "OPTIMIZATION", "AUTOMATION", "INTELLIGENCE", "WISDOM",
-                "KNOWLEDGE", "UNDERSTANDING", "AWARENESS", "CONSCIOUSNESS",
-                "PERCEPTION", "SENSATION", "EMOTION", "FEELING",
-                "INTUITION", "INSPIRATION", "VISION", "DREAM", "IMAGINATION",
-                "FANTASY", "REALITY", "ILLUSION", "PERCEPTION", "SUBJECTIVE",
-                "OBJECTIVE", "QUANTIFIABLE", "QUALITATIVE", "MEASURABLE",
-                "EMPIRICAL", "THEORETICAL", "ABSTRACT", "CONCRETE",
-                "VIRTUAL", "DIGITAL", "ANALOG", "HYBRID", "PHYSICAL",
-                "BIOLOGICAL", "CHEMICAL", "NUCLEAR", "ATOMIC",
-                "SUBATOMIC", "QUANTUM", "COSMOLOGICAL", "GEOLOGICAL",
-                "ENVIRONMENTAL", "SOCIAL", "POLITICAL", "ECONOMIC",
-                "CULTURAL", "HISTORICAL", "PHILOSOPHICAL", "PSYCHOLOGICAL",
-                "SPIRITUAL", "ETHICAL", "MORAL", "LEGAL", "JUSTICE",
-                "EQUALITY", "LIBERTY", "FREEDOM", "RESPONSIBILITY",
-                "ACCOUNTABILITY", "TRANSPARENCY", "HONESTY", "INTEGRITY",
-                "TRUSTWORTHINESS", "RELIABILITY", "CONSISTENCY",
-                "PREDICTABILITY", "CERTAINTY", "UNCERTAINTY",
-                "AMBIGUITY", "COMPLEXITY", "CHAOS", "ORDER", "STRUCTURE",
-                "PATTERN", "REPETITION", "VARIATION", "DIVERSITY",
-                "UNITY", "HARMONY", "BALANCE", "EQUILIBRIUM",
-                "STABILITY", "CHANGE", "TRANSFORMATION", "EVOLUTION",
-                "PROGRESS", "DECAY", "ENTROPY", "RENEWAL", "REGENERATION",
-                "RESILIENCE", "SUSTAINABILITY", "FLOURISHING", "THRIVING",
-                "WELLBEING", "HAPPINESS", "FULFILLMENT", "MEANING",
-                "PURPOSE", "CONNECTION", "BELONGING", "LOVE",
-                "COMPASSION", "EMPATHY", "KINDNESS", "GENEROSITY",
-                "GRATITUDE", "JOY", "PEACE", "SERENITY", "TRANQUILITY",
-                "CONTENTMENT", "SATISFACTION", "BLISS", "ECSTASY",
-                "NIRVANA", "ENLIGHTENMENT", "TRANSCENDENCE", "DIVINITY",
-                "ETERNITY", "INFINITUDE", "LIMITLESSNESS", "UNBOUNDEDNESS",
-                "UNIVERSALITY", "ONENESS", "WHOLENESS", "COMPLETENESS",
-                "PERFECTION", "IDEALITY", "BEAUTY", "SUBLIMITY",
-                "AWE", "WONDER", "MYSTERY", "ENCHANTMENT", "MAGIC",
-                "SERENDIPITY", "COINCIDENCE", "SYNCHRONICITY",
-                "DESTINY", "FATE", "KARMA", "REINCARNATION",
-                "IMMORTALITY", "TIMELESSNESS", "INFINITEPOTENTIAL",
-                "UNCONDITIONAL", "UNBREAKABLE", "INDESTRUCTIBLE",
-                "UNSTOPPABLE", "INVINCIBLE", "UNCONQUERABLE",
-                "UNYIELDING", "UNWAVERING", "STEADFAST", "RESOLUTE",
-                "DETERMINED", "PERSISTENT", "PERSEVERING", "TENACIOUS",
-                "RELENTLESS", "UNREMITTING", "INEXORABLE", "UNCOMPROMISING",
-                "AUTHENTIC", "GENUINE", "SINCERE", "TRUE", "REAL",
-                "LEGITIMATE", "VALID", "VERIFIABLE", "TRUSTED",
-                "REPUTABLE", "RESPECTED", "ADMIRED", "HONORED",
-                "VENERATED", "REVERED", "EXALTED", "GLORIFIED",
-                "SANCTIFIED", "HOLY", "SACRED", "DIVINE", "BLESSED",
-                "ENLIGHTENED", "AWAKENED", "LIBERATED", "EMANCIPATED",
-                "EMPOWERED", "INSPIRED", "MOTIVATED", "DRIVEN",
-                "PASSIONATE", "ZEALOUS", "ARDENT", "FERVENT",
-                "ENTHUSIASTIC", "EXCITED", "THRILLED", "ELATED",
-                "JOYFUL", "RADIANT", "ILLUMINATED", "BRILLIANT",
-                "SHINING", "GLOWING", "SPARKLING", "DAZZLING",
-                "MESMERIZING", "CAPTIVATING", "ENCHANTING", "FASCINATING",
-                "INTRIGUING", "MYSTERIOUS", "SEDUCTIVE", "ALLURING",
-                "TEMPTING", "IRRESISTIBLE", "UNFORGETTABLE", "MEMORABLE",
-                "ICONIC", "LEGENDARY", "EPIC", "MONUMENTAL",
-                "HISTORIC", "SIGNIFICANT", "IMPORTANT", "ESSENTIAL",
-                "CRUCIAL", "VITAL", "NECESSARY", "INDISPENSABLE",
-                "INVALUABLE", "PRICELESS", "TIMELESS", "ETERNAL",
-                "PERMANENT", "ENDURING", "LASTING", "ABIDING",
-                "UNCHANGING", "CONSTANT", "STABLE", "SECURE",
-                "SAFE", "PROTECTED", "SHIELDED", "GUARDED",
-                "DEFENDED", "FORTIFIED", "INVULNERABLE", "IMPREGNABLE",
-                "RESISTANT", "DURABLE", "ROBUST", "STRONG",
-                "POWERFUL", "MIGHTY", "FORCEFUL", "POTENT",
-                "VIRULENT", "TOXIC", "LETHAL", "FATAL", "DANGEROUS",
-                "HAZARDOUS", "PERILOUS", "RISKY", "UNSAFE", "VULNERABLE",
-                "EXPOSED", "DEFENSELESS", "UNPROTECTED", "HELPLESS",
-                "POWERLESS", "WEAK", "FRAIL", "FRAGILE", "BRITTLE",
-                "DELICATE", "FINE", "THIN", "SLENDER", "LIGHT",
-                "AIRY", "ETHEREAL", "GOSSAMER", "TRANSPARENT",
-                "OPAQUE", "LUCID", "CLEAR", "VISIBLE", "HIDDEN",
-                "SECRET", "CLANDESTINE", "COVERT", "SURREPTITIOUS",
-                "FURTIVE", "STEALTHY", "SNEAKY", "SLY", "CRAFTY",
-                "CUNNING", "INGENIOUS", "CLEVER", "SHREWD", "ASTUTE",
-                "SAGACIOUS", "WISE", "PRUDENT", "DISCREET", "CAUTIOUS",
-                "CIRCUMSPECT", "VIGILANT", "ALERT", "AWARE", "MINDFUL",
-                "CONSCIENTIOUS", "DILIGENT", "ASSIDUOUS", "SEDULOUS",
-                "INDUSTRIOUS", "PRODUCTIVE", "EFFICIENT", "ORGANIZED",
-                "SYSTEMATIC", "METHODICAL", "LOGICAL", "RATIONAL",
-                "REASONABLE", "SENSIBLE", "PRACTICAL", "REALISTIC",
-                "DOWNTOEARTH", "GROUNDED", "ANCHORED", "ROOTED",
-                "ESTABLISHED", "ENTRENCHED", "INGRAINED", "DEEPLYHELD",
-                "FUNDAMENTAL", "BASIC", "SIMPLE", "EASY", "STRAIGHTFORWARD",
-                "UNCOMPLICATED", "UNADORNED", "PLAIN", "MODEST",
-                "HUMBLE", "MEEK", "GENTLE", "KIND", "COMPASSIONATE",
-                "EMPATHETIC", "CARING", "NURTURING", "SUPPORTIVE",
-                "ENCOURAGING", "INSPIRING", "UPLIFTING", "POSITIVETHINKING",
-                "OPTIMISTIC", "HOPEFUL", "CONFIDENT", "ASSURED",
-                "CERTAIN", "SURE", "DEFINITE", "ABSOLUTE", "UNQUESTIONABLE",
-                "IRREFUTABLE", "INCONTROVERTIBLE", "UNDENIABLE",
-                "MANIFEST", "EVIDENT", "APPARENT", "OBVIOUS", "SELF-EVIDENT",
-                "CLEARCUT", "UNAMBIGUOUS", "PRECISE", "ACCURATE",
-                "EXACT", "CORRECT", "TRUE", "VALID", "SOUND",
-                "RELIABLE", "TRUSTWORTHY", "FAITHFUL", "LOYAL",
-"GLITCHMODE", "BYTECRASH", "MEMFRAG", "VIRAL", "C0DEX", "SYNTHWAVE", "RETROBYTE", "PIXELDUST", "WIREFRAME", "N3ON", "DARKNET", "HARDLINE", "UPLINK", "DOWNLINK", "REPLICANT",
-                "VOIDLOOP", "HYPERLINK", "QUANTUM", "TELEPORT", "SINGULARITY",
-                "ECHO", "MIRAGE", "VAPOR", "HALFLIFE", "PHANTOM",
-                "OVERFLOW", "ZEROZONE", "DRAGONFIRE", "NOVA", "ZENITH",
-                "APEX", "INFINITY", "OMEGA", "AURORA", "BEACON",
-                "PULSAR", "COSMOS", "ECLIPSE", "NIGHTFALL", "SOLSTICE",
-                "EQUINOX", "CELESTIAL", "ETHER", "GRAVITY", "UNIVERSE",
-                "HYPERNOVA", "SUPERNOVA", "STARFALL", "GALACTIC",
-                "ASTEROID", "CONSTELLATION", "ORION", "ANDROMEDA",
-                "CASSIOPEIA", "POLARIS", "SIRIUS", "NEBULA", "QUASAR",
-                "BLACKHOLE", "EVENTHORIZON", "ANTIMATTER", "DARKENERGY",
-                "SPACEFRACTURE", "TIMEWARP", "PARADOX", "RECURSION",
-                "ENTROPY", "ANOMALY", "DISTORTION", "FLUX", "EQUILIBRIUM",
-                "CASCADE", "RESONANCE", "SPECTRUM", "VIBRATION",
-                "OSCILLATION", "FREQUENCY", "AMPLITUDE", "WAVELENGTH",
-                "HARMONIC", "MODULATION", "DEMODULATE", "TRANSDUCER",
-                "AMPLIFIER", "OSCILLATOR", "REFRACTION", "DIFFRACTION",
-                "POLARIZATION", "INTERFERENCE", "COHERENCE", "LUMINESCENCE",
-                "PHOSPHORESCENCE", "SCINTILLATION", "CHROMATIC", "ARCH", "ACHROMATIC", "PRISM", "KALEIDOSCOPE", "SPECTRAL", "HOLOGRAPHIC",
-                "OPTICAL", "QUANTUMDOT", "PIXELSHIFT", "RESOLUTION",
-                "ANTIALIAS", "TEXTUREMAP", "SHADING", "RENDERING",
-                "RAYS", "TRACING", "FRACTAL", "TESSELLATION", "VORONOI",
-                "ALGORITHM", "HEURISTIC", "ITERATION", "FUNCTION",
-                "SUBROUTINE", "PARAMETER", "VARIABLE", "CONSTANT",
-                "OPERATOR", "SYNTAX", "SEMANTIC", "LEXICAL", "PARSER",
-                "COMPILER", "INTERPRETER", "DEBUGGER", "PROFILER",
-                "REPOSITORY", "VERSIONING", "COMMIT", "BRANCH", "MERGE",
-                "FORK", "PULLREQUEST", "DEPLOY MENT", "AUTOMATION", "INTEGRATION", "VALIDATION", "TESTING", "MONITORING",
-                "LOGGING", "ANALYSIS", "OPTIMIZATION", "SCALABILITY",
-                "RESILIENCE", "REDUNDANCY", "BACKUP", "RECOVERY",
-                "AUTHENTICATION", "AUTHORIZATION", "ENCRYPTION",
-                "DECRYPTION", "HASHTAG", "SALT", "KEY", "CERTIFICATE",
-                 "GLITCHMODE", "BYTECRASH", "MEMFRAG", "VIRAL", "C0DEX", "SYNTHWAVE", "RETROBYTE", "PIXELDUST", "WIREFRAME", "N3ON", "DARKNET", "HARDLINE", "UPLINK", "DOWNLINK", "REPLICANT",
-                "D4T4-BURN", "N3ON_V1RU5", "CYBER-PUNK", "GL1TCH//WAVE", "404-ERROR", "SYSFAIL::REBOOT", "HACK_THE_PLANET", "BYTE-CRASH", "NULL-SEC", "OVERCLOCK_FATAL", "REB00T_MATRIX", "N3T-DECRYPT", "ENCRYPTED_SIGNAL", "CRASH//OVERRIDE", "W1R3D-PIXEL", "NO1SE_FREQ", "JACK_IN_NOW", "DEFRAG-MEMORY", "BINARY_CODEX", "SYNTHWAVE_DREAM", "DYSTOPIAN_FUTURE", "NEXUS-7", "NAN0-TECH", "ROGUE_AI", "MOD-PATCH", "EXE-KILL", "SYS32_DELETE", "OVERRIDE-ALL", "REZ-THE_GRID", "SHADOWRUNNER", "ICE-BREAKER", "DECK-RUNNER", "NETRUNNER_PRO", "CYBERNETIC_DREAMS", "AUGMENTED_REALITY", "CHROMED_OUT", "GRID-SURFER", "GHOST_IN_THE_MACHINE", "Z3R0-DAY", "1MMORTAL_COIL", "IMPLANT-REJECTED", "SPLICER_UNIT", "SYNAPSE_BURNOUT", "GLITCHWAVE_FM", "FREQSHIFT_PROTOCOL", "DATADIVE_COMPLETE", "NEONCORE_MELTDOWN", "V1RTUAL_GHOST", "D3CRYPT_FAIL", "SPECTRE-OPS", "PHREAK_OUT", "TERMINAL_VELOCITY", "PROTOCOL_7", "SUBROUTINE_ERROR", "DDOS_ATTACK", "ROOTKIT_INSTALLED", "SYSOP_PRIVILEGE", "FIREWALL_BREACHED", "BLACK_ICE_COUNTERMEASURE", "CYBERSPACE_ODYSSEY", "GLITCHMODE_ACTIVE", "BYTECRASH_RECOVERY", "MEMFRAG_detected", "VIRAL_LOAD", "C0DEX_UNSEALED", "SYNTHWAVE_NIGHTS", "RETROBYTE_STYLE", "PIXELDUST_STORM", "WIREFRAME_CITY", "N3ON_GLOW", "DARKNET_CONNECTION", "HARDLINE_DIRECT", "UPLINK_STABLE", "DOWNLINK_CORRUPTED", "REPLICANT_RETIRED",
-                "GL1TCH-ART", "DATA_STREAM", "NEON_NOIR", "CYBER_WAR", "404_NOT_FOUND", "SYS_SHOCK", "HACKTIVIST", "TERA-BYTE", "V1RAL_SPREAD", "NULL_POINTER", "OVERDRIVE", "FATAL_EXCEPTION", "COLD_REBOOT", "MATRIX_CODE", "N3URAL_NET", "DECRYPTION_KEY", "ENCRYPTION_LAYER", "SYSTEM_CRASH", "WIRED_REFLEXES", "PIXEL_PERFECT", "WHITE_NOISE", "ERROR_CODE", "HIGH_FREQ", "JACK_OUT", "DEFRAG_COMPLETE", "MEMORY_DUMP", "BINARY_SOUL", "CODEX_ENTRY", "SYNTHETIC_LIFE", "DYSTOPIAN_REALITY", "HELLO_FUTURE", "NEXUS-6", "NANO_MACHINES", "ROGUE_ENTITY", "MODDED_CODE", "PATCH_TUESDAY", "EXECUTE_ORDER_66", "OVERRIDE_FAILED", "REZ_ME", "SHADOWRUN_RETURNS", "BLACK_ICE_WALL", "DECKED_OUT", "NETRUN_SUCCESS", "CYBERNETIC_ENHANCEMENT", "AUG_FAILURE", "CHROME_FLESH", "GRID_FAILURE", "GHOST_PROTOCOL", "Z3R0_TOLERANCE", "1MMORTAL_ENGINE", "IMPLANT_MALFUNCTION", "GENE_SPLICER", "SYNAPSE_OVERLOAD", "GL1TCHWAVE_RADIO", "FREQ_JAMMER", "DATADIVE_ABORTED", "NEONCORE_REACTOR", "V1RTUAL_REALITY", "D3CRYPT_SUCCESS", "SPECTRE_AGENT", "PHREAK_AND_GEEK", "TERMINAL_ACCESS", "PROTOCOL_VIOLATION", "SUBROUTINE_LOOP", "DDOS_MITIGATION", "ROOTKIT_REMOVED", "SYSOP_BANNED", "FIREWALL_PENETRATION", "ICE_PICK", "CYBERSPACE_COWBOY", "GLITCHMODE_ENGAGED", "BYTECRASH_IMMINENT", "MEMFRAG_CLEANUP", "VIRAL_MARKETING", "C0DEX_BREAKER", "SYNTHWAVE_SUNSET", "RETROBYTE_GAMES", "PIXELDUST_TRAIL", "WIREFRAME_WORLD", "N3ON_DEMON", "DARKNET_EXPLORER", "HARDLINE_FAILURE", "UPLINK_FAILED", "DOWNLINK_COMPLETE", "REPLICANT_DETECTED",
-                "D4T4_C0RRUPT10N", "N30N_GL1TCH", "CYB3R_PUNK", "V1RU5__INJECTED", "H4CK_THE_GIBSON", "NULL_VOID", "0V3RCL0CK", "F4T4L_3RR0R", "M4TR1X_R3L04DED", "D3CRYPT10N", "W1R3D_IN", "P1X3L_BL33D", "N01S3_C4NC3LL4T10N", "J4CK_1N_D3CK_0UT", "B1N4RY_C0D3", "SYNTH_W4V3", "DYST0P14_N0W", "N4N0_SW4RM", "R0GU3_41", "M0DD3D_C0D3", "SH4D0WRUN", "1C3_W4LL", "N3TRUNN3R", "CYB3RN3T1C", "CHR0M3D", "GH0ST_1N_TH3_SH3LL", "Z3R0_D4Y_3XPL01T", "1MM0RT4L1TY_C0D3", "SYN4PS3_F1R3", "GL1TCH_W4V3S", "D4T4D1V3", "N30NC0R3", "V1RTU4L_S3LF", "D3CRYPT_TH3_C0D3X", "SP3CTR3_0PS", "PHR34K_FREQUENCY", "T3RM1N4L_ERR0R", "PR0T0C0L_BR34CH", "SUBR0UT1N3_FAIL", "DD0S_W4V3", "R00TK1T_D3T3CT3D", "F1R3W4LL_BYP4SS", "BL4CK_1C3", "CYB3RSP4C3", "GL1TCH_M0D3", "BYT3CR4SH", "M3MFR4G", "V1R4L_C4SC4D3", "C0D3X_CR4CK3D", "R3TR0BYT3", "P1X3LDUST", "W1R3FR4M3", "D4RKN3T", "H4RDL1N3", "UPL1NK", "D0WNL1NK", "R3PL1C4NT",
-                "DATA-BENT", "NEON-SOAKED", "CYBER-SHELL", "GLITCH-STORM", "404-SOUL", "SYS-CRASH", "GIBSON-HACK", "KILO-BYTE", "VIRUS-SCAN", "NULL-TERMINATED", "OVERCLOCK-NOW", "FATAL-404", "REBOOT-LOOP", "MATRIX-GLITCH", "NET-HUNTER", "DECRYPT-SEQUENCE", "ENCRYPT-ALL", "CRASH-AND-BURN", "WIRED-HEAD", "PIXEL-GRID", "NOISE-FLOOR", "ERROR-CASCADE", "FREQ-OUT", "JACK-POINT", "DEFRAG-ERROR", "MEMORY-HOLE", "BINARY-RAIN", "CODEX-VIOLATION", "SYNTH-FLESH", "DYSTOPIA-2077", "FUTURE-SHOCK", "NEXUS-PROTOCOL", "NANO-PLAGUE", "AI-GOD", "MOD-CHIP", "PATCH-FAILURE", "EXE-CORRUPT", "SYS32-WIPE", "OVERRIDE-CODE", "REZ-POINT", "SHADOW-NET", "ICE-BURN", "DECK-WIPE", "NETRUN-FAIL", "CYBER-PSYCHO", "AUG-REJECTION", "CHROME-POISONING", "GRID-RUNNER", "GHOST-HUNTER", "Z3R0-SQUAD", "1MMORTAL-ERROR", "IMPLANT-SCAN", "SPLICER-DEN", "SYNAPSE-CRASH", "GLITCHWAVE-PIRATE", "FREQSHIFT-KEY", "DATADIVE-LOGS", "NEONCORE-PULSE", "V1RTUAL-HELL", "D3CRYPT-KEY", "SPECTRE-CELL", "PHREAK-BOX", "TERMINAL-SHOCK", "PROTOCOL-X", "SUBROUTINE-GHOST", "DDOS-SHIELD", "ROOTKIT-HUNTER", "SYSOP-GODMODE", "FIREWALL-DOWN", "BLACK-ICE-NIGHTMARE", "CYBERSPACE-JUNKIE", "GLITCHMODE-FAIL", "BYTECRASH-SEQUENCE", "MEMFRAG-OVERLOAD", "VIRAL-OUTBREAK", "C0DEX-GATE", "SYNTHWAVE-CITY", "RETROBYTE-BLUES", "PIXELDUST-ECHO", "WIREFRAME-PRISON", "N3ON-RAIN", "DARKNET-MARKET", "HARDLINE-CUT", "UPLINK-JAMMED", "DOWNLINK-THROTTLED", "REPLICANT-DREAMS",
-                "DATAFORM", "NEON GHOST", "CYBERPULSE", "GLITCHCORE", "404-LIFE", "SYSBOMB", "HACKNET", "MEGABYTE", "VIRUS_BOMB", "NULL_reference", "OVERCLOCK_ZONE", "FATAL_BLUE_SCREEN", "REBOOT_SEQUENCE", "MATRIX_ARCHITECT", "NET_SPECTRE", "DECRYPT_FAILURE", "ENCRYPT_ EVERYTHING", "CRASHDUMP", "WIRED_WARRIOR", "PIXEL_MESSIAH", "NOISE_SIGNAL", "ERROR_IN_MATRIX", "FREQ_BAND", "JACK_IN_SLIP_OUT", "DEFRAG_YOUR_MIND", "MEMORY_CORRUPTION", "BINARY_SUNSET", "CODEX_NULL", "SYNTH_SOUL", "DYSTOPIA_LIMITED", "FUTURE_IS_NOW", "NEXUS-PRIME", "NANO_BOTS", "AI_REBELLION", "MOD_CULTURE", "PATCH_DAY", "EXE_BOMB", "SYS32_ERROR", "OVERRIDE_ACCEPTED", "REZ_THE_DEAD", "SHADOWRUN_DATA_HAVEN", "ICE_WALLS", "DECK_BUILDER", "NETRUN_GEAR", "CYBERNETIC_REVOLUTION", "AUG_SHOP", "CHROME_AND_PAIN", "GRID_LOCKDOWN", "GHOST_IN_MY_HEAD", "Z3R0_HOUR", "1MMORTAL_PROTOCOL", "IMPLANT_CITY", "SPLICER_TECH", "SYNAPSE_FAILURE", "GL1TCHWAVE_AESTHETIC", "FREQSHIFT_ERROR", "DATADIVE_GEAR", "NEONCORE_POWER", "V1RTUAL_NIGHTMARE", "D3CRYPT_TOOL", "SPECTRE_NETWORK", "PHREAK_PHONE", "TERMINAL_BURN", "PROTOCOL_OMEGA", "SUBROUTINE_DAEMON", "DDOS_FOR_HIRE", "ROOTKIT_PAYLOAD", "SYSOP_RIGHTS", "FIREWALL_MELTDOWN", "BLACK_ICE_FIELD", "CYBERSPACE_PIRATE", "GLITCHMODE_OVERLOAD", "BYTECRASH_ANALYSIS", "MEMFRAG_ERROR", "VIRAL_PAYLOAD", "C0DEX_ARCHIVE", "SYNTHWAVE_BEACH", "RETROBYTE_DREAMS", "PIXELDUST_MEMORY", "WIREFRAME_GHOST", "N3ON_DREAMS", "DARKNET_GHOST", "HARDLINE_TO_HELL", "UPLINK_DENIED", "DOWNLINK_INTERCEPTED", "REPLICANT_TEARS",
-                "D4T4SP1R4L", "N30N-SH4D0W", "CYB3R//SL4YER", "GL1TCH_M4TR1X", "404//N0T_F0UND", "5Y5-FAIL", "H4CK-TH3-W0RLD", "G1G4-BYT3", "V1RU5-L04D", "NULL-S3CT0R", "0V3RCL0CK-W4RN1NG", "F4T4L-5Y5-3RR0R", "R3B00T_PR0MPT", "M4TR1X-H4S-Y0U", "N3T-G0D", "D3CRYPT-K3Y", "3NCRYPT-TH3-D4T4", "CR45H-R3P0RT", "W1R3D-G0D", "P1X3L-P3RF3CT", "N01S3-FL00R", "3RR0R-L0G", "FR3Q-H0P", "J4CK_1N_F41L", "D3FR4G-DR1V3", "M3M0RY-L34K-D3T3CT3D", "B1N4RY-G0D", "C0D3X-L0CK3D", "SYNTH-DR34M", "DY5T0P14-L1V35", "FUTUR3-PR00F", "N3XU5-C0NN3CT10N", "N4N0-C0NSTRUCT", "41-G0D-C0MPL3X", "M0D-M4N14", "P4TCH-N0T-F0UND", "3X3-B0MB", "5Y532-C0RRUPT", "0V3RR1D3-C0D3", "R3Z-1N-P34C3", "5H4D0WRUN-L3G3ND", "1C3-C0LD", "D3CK-M45T3R", "N3TRUN-J0CK3Y", "CYB3RN3T1C-L1MB", "4UG-D3N13D", "CHR0M3-J0CK3Y", "GR1D-C0LL4PS3", "GH05T-W4LK3R", "Z3R0-C00L", "1MM0RT4L-S0UL", "1MPL4NT-SH0CK", "5PL1C3R-GH05T", "SYN4PS3-D3L4Y", "GL1TCHW4V3-MUS1C", "FR3Q5H1FT-K3Y", "D4T4D1V3-SU1T", "N30NC0R3-BL45T", "V1RTU4L-GH05T", "D3CRYPT-M45T3R", "5P3CTR3-GH05T", "PHR34K-C0D3", "T3RM1N4L-J0CK3Y", "PR0T0C0L-Z3R0", "5UBR0UT1N3-H4CK", "DD0S-BL4CK0UT", "R00TK1T-SC4N", "5Y50P-D3L3T3", "F1R3W4LL-BL4ST", "BL4CK_1C3_CURT41N", "CYB3RSP4C3-M4TR1X", "GL1TCHM0D3-UNL0CK3D", "BYT3CR4SH-C0D3", "M3MFR4G-W4RN1NG", "V1R4L-SYNDR0M3", "C0D3X-BR34K", "SYNTHW4V3-DR1V3", "R3TR0BYT3-CR4SH", "P1X3LDUST-DR34M", "W1R3FR4M3-C4G3", "N30N-L1GHT-N1GHTM4R3", "D4RKN3T-H4CK", "H4RDL1N3-C0NN3CT", "UPL1NK-S3CUR3", "D0WNL1NK-C0RRUPT3D", "R3PL1C4NT-BLU3S",
-                "DATA//LEAK", "NEON::BURN", "CYBER_OVERLOAD", "GLITCH//LOGIC_BOMB", "404_DEAD_LINK", "SYS.FAIL", "HACK.THE.GIBSON", "BYTE.ME", "V1RUS.EXE", "NULL.SYS", "OVERCLOCK.FAIL", "FATAL.SYS.ERROR", "REBOOT.REQUIRED", "MATRIX.FAILURE", "N3T.WAR", "DECRYPT.LOOP", "ENCRYPT.KEY", "CRASH.REPORT.SEND", "WIRED.SYNAPSES", "PIXEL.BLEED", "NOISE.GENERATOR", "ERROR.LOG.FULL", "FREQ.SCANNER", "JACK.IN.FAIL", "DEFRAG.LOOP", "MEMORY.WIPE", "BINARY.VOID", "CODEX.ERROR", "SYNTH.ERROR", "DYSTOPIA.2099", "FUTURE.ERROR", "NEXUS.FAILURE", "NANO.DEATH", "AI.Singularity", "MOD.FAILURE", "PATCH.ERROR", "EXE.ERROR", "SYS32.WIPE.EXE", "OVERRIDE.DENIED", "REZ.ERROR", "SHADOWRUN.FAILURE", "ICE.FAILURE", "DECK.ERROR", "NETRUN.ABORT", "CYBERNETIC.FAILURE", "AUG.ERROR", "CHROME.ERROR", "GRID.ERROR", "GHOST.ERROR", "Z3R0.ERROR", "1MMORTAL.FAILURE", "IMPLANT.ERROR", "SPLICER.ERROR", "SYNAPSE.ERROR", "GLITCHWAVE.ERROR", "FREQSHIFT.FAILURE", "DATADIVE.ERROR", "NEONCORE.FAILURE", "V1RTUAL.ERROR", "D3CRYPT.ERROR", "SPECTRE.ERROR", "PHREAK.ERROR", "TERMINAL.ERROR", "PROTOCOL.ERROR", "SUBROUTINE.ERROR", "DDOS.ERROR", "ROOTKIT.ERROR", "SYSOP.ERROR", "FIREWALL.ERROR", "BLACK.ICE.ERROR", "CYBERSPACE.ERROR", "GLITCHMODE.ERROR", "BYTECRASH.ERROR", "MEMFRAG.FAILURE", "VIRAL.ERROR", "C0DEX.FAILURE", "SYNTHWAVE.ERROR", "RETROBYTE.FAILURE", "PIXELDUST.ERROR", "WIREFRAME.ERROR", "N3ON.ERROR", "DARKNET.ERROR", "HARDLINE.ERROR", "UPLINK.ERROR", "DOWNLINK.ERROR", "REPLICANT.ERROR",
-                "D1G1T4L_S34RCH", "R3B1RTH_C0D3", "F34R_D0T_N3T", "V1RTU4L_PH0B14", "CYB3R_R3SURR3CT10N", "D4T4_GHOST", "S3RV3R_S0UL", "3RR0R_404_F34R_N0T_F0UND", "R3B00T_S3QU3NC3", "D1G1T4L_H3LLSC4P3", "N3W_FL3SH_V2.0", "F34R_1N_TH3_M4CH1N3", "S3A_0F_B1N4RY", "R3B0rN_H4CK3R", "F34RC0M_V1RUS", "D1G1T4L_ABYSS", "C0D3_CHRYS4L1S", "N3TW0RK_N1GHTM4R3", "D4T4STR34M_D3SC3NT", "R3C0MP1L3D_L1F3", "PH0B1A_PR0T0C0L", "0N11N3_0C34N", "R3B1RTH_ALG0R1THM", "D0WNL04D1NG_F34R", "D1G1T4L_DECAY", "R3G3N3R4T3_ID", "F34R_FR4GM3NT", "S3A_OF_N01S3", "R3B0rN_THR0UGH_W1R3S", "F34R_PACKET", "D1G1T4L_SH4D0W", "R3SURR3CT10N_B1T", "F34RD0TC0M_LOGON", "TH3_D1G1T4L_V01D", "R3B0rN_AS_D4T4", "T3RR0R_B1T3", "D33P_S3A_C0D1NG", "R3WR1TT3N_S0UL", "F34R_OF_THE_D4RK_W3B", "D1G1T4L_DR0WN1NG", "R3B0rN_1N_S1L1C0N", "F34R_THE_D1SC0NN3CT", "0C3AN_OF_L1GHT", "R3B0rN_GL1TCH", "F34R.EXE", "D1G1T4L_PANDEMONIUM", "R3B0rN_FROM_4SH", "F34R_IN_YOUR_CACHE", "D1G1T4L_T3MP3ST", "R3B0rN_CYB3RN3T1C", "F34R_THE_LAG", "GHOST_IN_THE_S3A", "R3B0rN_UNDELETED", "F34R_IS_A_V1RUS", "D1G1T4L_R3QU13M", "R3B0rN_V1RTU4LLY", "F34R_OF_A_BL4NK_SCR33N", "D1G1T4L_TSUN4M1", "S3C0ND_L1F3_C0D3", "F34R_IN_THE_FIREWALL", "S3A_OF_LOST_S0ULS", "R3B0rN_BY_TH3_BYT3", "F34R_D0T_GOV", "D1G1T4L_APOCALYPSE", "R3B0rN_IN_THE_GR1D", "F34R_LOOP", "D33P_D1G1T4L", "R3B0rN_UNPLUGG3D", "F34R_TH3_P1NG", "THE_D1G1T4L_MAELSTROM", "R3B0rN_IN_CHAOS", "F34R_BUFFER_OVERFLOW", "D1G1T4L_LIMB0", "R3B0rN_AFT3R_CR4SH", "F34R_PROCESS", "S3A_OF_CORRUPTION", "R3B0rN_FROM_NOISE", "F34R_OF_THE_UNKNOWN_USER", "D1G1T4L_ECH0", "R3B0rN_LOG1C_B0MB", "F34R_ACCESS_DENIED", "GHOST_IN_THE_D4T4", "R3B0rN_THROUGH_FIREWALL", "F34R_D0T_ORG", "D1G1T4L_PURG4T0RY", "R3B0rN_IN_A_SIMULATION", "F34R_OF_DELETION", "S3A_OF_SYNAPSES", "R3B0rN_FROM_A_BACKUP", "F34R_THE_4DM1N", "D1G1T4L_NEMESIS", "R3B0rN_AS_A_PHANTOM", "F34R_KERNEL_PANIC", "D1G1T4L_OCEANIC", "R3B0rN_BY_AI", "F34R_OF_THE_RED_SCREEN", "D4T4_M4ELSTR0M", "R3B0rN_IN_THE_NET", "F34R_OF_BEING_WATCHED", "D1G1T4L_LEVIATHAN", "R3B0rN_IN_CODE",
-                "DEDICATED", "COMMITTED", "DEVOTED", "LOYAL", "AR", "ANNE FABER", "RIVER LYLE R."]
-                 
-              
-  
-  const keyPhrases = ["GL1TCH", "BURN", "DATA", "CORRUPT", "X///Z", "SIGNAL",
-                "NEON", "CYBER", "PUNK", "GL1TCHPUNK", "404", "SYSFAIL",
-                "HACK", "BYTE", "V1RUS", "NULL", "OVERCLOCK", "FATAL", "REBOOT",
-                "MATRIX", "N3T", "DECRYPT", "ENCRYPT", "CRASH", "WIRED", "PIXEL",
-                "NOISE", "ERROR", "FREQ", "JACK IN", "DEFRAG", "MEMORY LEAK",
-                "BINARY", "CODEX", "SYNTH", "DYSTOPIA", "FUTURE", "NEXUS",
-                "NAN0", "AI", "ROGUE", "MOD", "PATCH", "EXE", "SYS32",
-                "OVERRIDE", "REZ", "SHADOWRUN", "ICE", "DECK", "NETRUN",
-                "CYBERNETIC", "AUG", "CHROMED", "WIRED", "GRID", "GHOST",
-                "Z3R0", "1MMORTAL", "IMPLANT", "SPLICER", "SYNAPSE",
-                "GL1TCHWAVE", "FREQSHIFT", "DATADIVE", "NEONCORE",
-                "V1RTUAL", "D3CRYPT", "SPECTRE", "PHREAK", "TERMINAL",
-                "PROTOCOL", "SUBROUTINE", "DDoS", "ROOTKIT", "SYSOP",
-                "FIREWALL", "BLACK ICE", "CYBERSPACE", "GLITCHMODE",
-                "BYTECRASH", "MEMFRAG", "VIRAL", "C0DEX", "SYNTHWAVE",
-                "RETROBYTE", "PIXELDUST", "WIREFRAME", "N3ON", "DARKNET",
-                "HARDLINE", "UPLINK", "DOWNLINK", "REPLICANT", "VOIDLOOP",
-                "HYPERLINK", "QUANTUM", "TELEPORT", "SINGULARITY",
-                "ECHO", "MIRAGE", "VAPOR", "HALFLIFE", "PHANTOM",
-                "OVERFLOW", "ZEROZONE", "DRAGONFIRE", "NOVA", "ZENITH",
-                "APEX", "INFINITY", "OMEGA", "AURORA", "BEACON",
-                "PULSAR", "COSMOS", "ECLIPSE", "NIGHTFALL", "SOLSTICE",
-                "EQUINOX", "CELESTIAL", "ETHER", "GRAVITY", "UNIVERSE",
-                "HYPERNOVA", "SUPERNOVA", "STARFALL", "GALACTIC",
-                "ASTEROID", "CONSTELLATION", "ORION", "ANDROMEDA",
-                "CASSIOPEIA", "POLARIS", "SIRIUS", "NEBULA", "QUASAR",
-                "BLACKHOLE", "EVENTHORIZON", "ANTIMATTER", "DARKENERGY",
-                "SPACEFRACTURE", "TIMEWARP", "PARADOX", "RECURSION",
-                "ENTROPY", "ANOMALY", "DISTORTION", "FLUX", "EQUILIBRIUM",
-                "CASCADE", "RESONANCE", "SPECTRUM", "VIBRATION",
-                "OSCILLATION", "FREQUENCY", "AMPLITUDE", "WAVELENGTH",
-                "HARMONIC", "MODULATION", "DEMODULATE", "TRANSDUCER",
-                "AMPLIFIER", "OSCILLATOR", "REFRACTION", "DIFFRACTION",
-                "POLARIZATION", "INTERFERENCE", "COHERENCE", "LUMINESCENCE",
-                "PHOSPHORESCENCE", "SCINTILLATION", "CHROMATIC", "ACHROMATIC",
-                "PRISM", "KALEIDOSCOPE", "SPECTRAL", "HOLOGRAPHIC",
-                "OPTICAL", "QUANTUMDOT", "PIXELSHIFT", "RESOLUTION",
-                "ANTIALIAS", "TEXTUREMAP", "SHADING", "RENDERING",
-                "RAYS", "TRACING", "FRACTAL", "TESSELLATION", "VORONOI",
-                "ALGORITHM", "HEURISTIC", "ITERATION", "FUNCTION",
-                "SUBROUTINE", "PARAMETER", "VARIABLE", "CONSTANT",
-                "OPERATOR", "SYNTAX", "SEMANTIC", "LEXICAL", "PARSER",
-                "COMPILER", "INTERPRETER", "DEBUGGER", "PROFILER",
-                "REPOSITORY", "VERSIONING", "COMMIT", "BRANCH", "MERGE",
-                "FORK", "PULLREQUEST", "DEPLOYMENT", "AUTOMATION",
-                "INTEGRATION", "VALIDATION", "TESTING", "MONITORING",
-                "LOGGING", "ANALYSIS", "OPTIMIZATION", "SCALABILITY",
-                "RESILIENCE", "REDUNDANCY", "BACKUP", "RECOVERY",
-                "AUTHENTICATION", "AUTHORIZATION", "ENCRYPTION",
-                "DECRYPTION", "HASHTAG", "SALT", "KEY", "CERTIFICATE",
-                "PROTOCOL", "ENDPOINT", "FIREWALL", "INTRUSION",
-                "VULNERABILITY", "EXPLOIT", "MALWARE", "RANSOMWARE",
-                "PHISHING", "SPAM", "DDOS", "BOTNET", "SECURITY",
-                "PRIVACY", "ANONYMITY", "TRUST", "CONSENT", "TRANSPARENCY",
-                "BLOCKCHAIN", "CRYPTOCURRENCY", "SMARTCONTRACT",
-                "DECENTRALIZED", "DISTRIBUTED", "CONSENSUS", "LEDGER",
-                "MINING", "STAKING", "FORKING", "SHARDING", "SCALABLE",
-                "IMMUTABLE", "AUDITABLE", "VERIFIABLE", "TRUSTLESS",
-                "ORACLE", "DAO", "WEB3", "METAVERSE", "AVATAR",
-                "NFT", "TOKEN", "SMARTASSET", "DIGITALART", "COLLECTIBLE",
-                "GAMIFICATION", "VIRTUALREALITY", "AUGMENTEDREALITY",
-                "MIXEDREALITY", "IMMERSION", "PRESENCE", "INTERACTION",
-                "TELEPRESENCE", "TELEMETRY", "SIMULATION", "MODELING",
-                "ANALYTICS", "VISUALIZATION", "DATAMINING", "MACHINELEARNING",
-                "ARTIFICIALINTELLIGENCE", "NEURALNETWORK", "DEEPLEARNING",
-                "ALGORITHM", "PREDICTION", "CLASSIFICATION", "REGRESSION",
-                "CLUSTERING", "RECOMMENDATION", "AUTOMATION", "ROBOTICS",
-                "CYBERNETICS", "BIONICS", "ENHANCEMENT", "TRANSHUMANISM",
-                "SINGULARITY", "UTOPIA", "DYSTOPIA", "POSTAPOCALYPTIC",
-                "SURVEILLANCE", "CONTROL", "RESISTANCE", "HACKTIVISM",
-                "ANARCHY", "REVOLUTION", "EVOLUTION", "ADAPTATION",
-                "RESILIENCE", "SUSTAINABILITY", "REGENERATION", "RENEWAL",
-                "EMERGENT", "SYNERGY", "HOLISTIC", "CONNECTEDNESS",
-                "INTERDEPENDENCE", "GLOBALIZATION", "LOCALIZATION",
-                "COMMUNITY", "COLLABORATION", "OPENSOURCE", "CREATIVITY",
-                "INNOVATION", "DISRUPTION", "TRANSFORMATION", "ADAPTABILITY",
-                "AGILITY", "FLEXIBILITY", "SCALABILITY", "EFFICIENCY",
-                "OPTIMIZATION", "AUTOMATION", "INTELLIGENCE", "WISDOM",
-                "KNOWLEDGE", "UNDERSTANDING", "AWARENESS", "CONSCIOUSNESS",
-                "PERCEPTION", "SENSATION", "EMOTION", "FEELING",
-                "INTUITION", "INSPIRATION", "VISION", "DREAM", "IMAGINATION",
-                "FANTASY", "REALITY", "ILLUSION", "PERCEPTION", "SUBJECTIVE",
-                "OBJECTIVE", "QUANTIFIABLE", "QUALITATIVE", "MEASURABLE",
-                "EMPIRICAL", "THEORETICAL", "ABSTRACT", "CONCRETE",
-                "VIRTUAL", "DIGITAL", "ANALOG", "HYBRID", "PHYSICAL",
-                "BIOLOGICAL", "CHEMICAL", "NUCLEAR", "ATOMIC",
-                "SUBATOMIC", "QUANTUM", "COSMOLOGICAL", "GEOLOGICAL",
-                "ENVIRONMENTAL", "SOCIAL", "POLITICAL", "ECONOMIC",
-                "CULTURAL", "HISTORICAL", "PHILOSOPHICAL", "PSYCHOLOGICAL",
-                "SPIRITUAL", "ETHICAL", "MORAL", "LEGAL", "JUSTICE",
-                "EQUALITY", "LIBERTY", "FREEDOM", "RESPONSIBILITY",
-                "ACCOUNTABILITY", "TRANSPARENCY", "HONESTY", "INTEGRITY",
-                "TRUSTWORTHINESS", "RELIABILITY", "CONSISTENCY",
-                "PREDICTABILITY", "CERTAINTY", "UNCERTAINTY",
-                "AMBIGUITY", "COMPLEXITY", "CHAOS", "ORDER", "STRUCTURE",
-                "PATTERN", "REPETITION", "VARIATION", "DIVERSITY",
-                "UNITY", "HARMONY", "BALANCE", "EQUILIBRIUM",
-                "STABILITY", "CHANGE", "TRANSFORMATION", "EVOLUTION",
-                "PROGRESS", "DECAY", "ENTROPY", "RENEWAL", "REGENERATION",
-                "RESILIENCE", "SUSTAINABILITY", "FLOURISHING", "THRIVING",
-                "WELLBEING", "HAPPINESS", "FULFILLMENT", "MEANING",
-                "PURPOSE", "CONNECTION", "BELONGING", "LOVE",
-                "COMPASSION", "EMPATHY", "KINDNESS", "GENEROSITY",
-                "GRATITUDE", "JOY", "PEACE", "SERENITY", "TRANQUILITY",
-                "CONTENTMENT", "SATISFACTION", "BLISS", "ECSTASY",
-                "NIRVANA", "ENLIGHTENMENT", "TRANSCENDENCE", "DIVINITY",
-                "ETERNITY", "INFINITUDE", "LIMITLESSNESS", "UNBOUNDEDNESS",
-                "UNIVERSALITY", "ONENESS", "WHOLENESS", "COMPLETENESS",
-                "PERFECTION", "IDEALITY", "BEAUTY", "SUBLIMITY",
-                "AWE", "WONDER", "MYSTERY", "ENCHANTMENT", "MAGIC",
-                "SERENDIPITY", "COINCIDENCE", "SYNCHRONICITY",
-                "DESTINY", "FATE", "KARMA", "REINCARNATION",
-                "IMMORTALITY", "TIMELESSNESS", "INFINITEPOTENTIAL",
-                "UNCONDITIONAL", "UNBREAKABLE", "INDESTRUCTIBLE",
-                "UNSTOPPABLE", "INVINCIBLE", "UNCONQUERABLE",
-                "UNYIELDING", "UNWAVERING", "STEADFAST", "RESOLUTE",
-                "DETERMINED", "PERSISTENT", "PERSEVERING", "TENACIOUS",
-                "RELENTLESS", "UNREMITTING", "INEXORABLE", "UNCOMPROMISING",
-                "AUTHENTIC", "GENUINE", "SINCERE", "TRUE", "REAL",
-                "LEGITIMATE", "VALID", "VERIFIABLE", "TRUSTED",
-                "REPUTABLE", "RESPECTED", "ADMIRED", "HONORED",
-                "VENERATED", "REVERED", "EXALTED", "GLORIFIED",
-                "SANCTIFIED", "HOLY", "SACRED", "DIVINE", "BLESSED",
-                "ENLIGHTENED", "AWAKENED", "LIBERATED", "EMANCIPATED",
-                "EMPOWERED", "INSPIRED", "MOTIVATED", "DRIVEN",
-                "PASSIONATE", "ZEALOUS", "ARDENT", "FERVENT",
-                "ENTHUSIASTIC", "EXCITED", "THRILLED", "ELATED",
-                "JOYFUL", "RADIANT", "ILLUMINATED", "BRILLIANT",
-                "SHINING", "GLOWING", "SPARKLING", "DAZZLING",
-                "MESMERIZING", "CAPTIVATING", "ENCHANTING", "FASCINATING",
-                "INTRIGUING", "MYSTERIOUS", "SEDUCTIVE", "ALLURING",
-                "TEMPTING", "IRRESISTIBLE", "UNFORGETTABLE", "MEMORABLE",
-                "ICONIC", "LEGENDARY", "EPIC", "MONUMENTAL",
-                "HISTORIC", "SIGNIFICANT", "IMPORTANT", "ESSENTIAL",
-                "CRUCIAL", "VITAL", "NECESSARY", "INDISPENSABLE",
-                "INVALUABLE", "PRICELESS", "TIMELESS", "ETERNAL",
-                "PERMANENT", "ENDURING", "LASTING", "ABIDING",
-                "UNCHANGING", "CONSTANT", "STABLE", "SECURE",
-                "SAFE", "PROTECTED", "SHIELDED", "GUARDED",
-                "DEFENDED", "FORTIFIED", "INVULNERABLE", "IMPREGNABLE",
-                "RESISTANT", "DURABLE", "ROBUST", "STRONG",
-                "POWERFUL", "MIGHTY", "FORCEFUL", "POTENT",
-                "VIRULENT", "TOXIC", "LETHAL", "FATAL", "DANGEROUS",
-                "HAZARDOUS", "PERILOUS", "RISKY", "UNSAFE", "VULNERABLE",
-                "EXPOSED", "DEFENSELESS", "UNPROTECTED", "HELPLESS",
-                "POWERLESS", "WEAK", "FRAIL", "FRAGILE", "BRITTLE",
-                "DELICATE", "FINE", "THIN", "SLENDER", "LIGHT",
-                "AIRY", "ETHEREAL", "GOSSAMER", "TRANSPARENT",
-                "OPAQUE", "LUCID", "CLEAR", "VISIBLE", "HIDDEN",
-                "SECRET", "CLANDESTINE", "COVERT", "SURREPTITIOUS",
-                "FURTIVE", "STEALTHY", "SNEAKY", "SLY", "CRAFTY",
-                "CUNNING", "INGENIOUS", "CLEVER", "SHREWD", "ASTUTE",
-                "SAGACIOUS", "WISE", "PRUDENT", "DISCREET", "CAUTIOUS",
-                "CIRCUMSPECT", "VIGILANT", "ALERT", "AWARE", "MINDFUL",
-                "CONSCIENTIOUS", "DILIGENT", "ASSIDUOUS", "SEDULOUS",
-                "INDUSTRIOUS", "PRODUCTIVE", "EFFICIENT", "ORGANIZED",
-                "SYSTEMATIC", "METHODICAL", "LOGICAL", "RATIONAL",
-                "REASONABLE", "SENSIBLE", "PRACTICAL", "REALISTIC",
-                "DOWNTOEARTH", "GROUNDED", "ANCHORED", "ROOTED",
-                "ESTABLISHED", "ENTRENCHED", "INGRAINED", "DEEPLYHELD",
-                "FUNDAMENTAL", "BASIC", "SIMPLE", "EASY", "STRAIGHTFORWARD",
-                "UNCOMPLICATED", "UNADORNED", "PLAIN", "MODEST",
-                "HUMBLE", "MEEK", "GENTLE", "KIND", "COMPASSIONATE",
-                "EMPATHETIC", "CARING", "NURTURING", "SUPPORTIVE",
-                "ENCOURAGING", "INSPIRING", "UPLIFTING", "POSITIVETHINKING",
-                "OPTIMISTIC", "HOPEFUL", "CONFIDENT", "ASSURED",
-                "CERTAIN", "SURE", "DEFINITE", "ABSOLUTE", "UNQUESTIONABLE",
-                "IRREFUTABLE", "INCONTROVERTIBLE", "UNDENIABLE",
-                "MANIFEST", "EVIDENT", "APPARENT", "OBVIOUS", "SELF-EVIDENT",
-                "CLEARCUT", "UNAMBIGUOUS", "PRECISE", "ACCURATE",
-                "EXACT", "CORRECT", "TRUE", "VALID", "SOUND",
-                "RELIABLE", "TRUSTWORTHY", "FAITHFUL", "LOYAL", 
-                "HYPERLINK", "QUANTUM", "TELEPORT", "SINGULARITY",
-                "ECHO", "MIRAGE", "VAPOR", "HALFLIFE", "PHANTOM",
-                "OVERFLOW", "ZEROZONE", "DRAGONFIRE", "NOVA", "ZENITH",
-                "APEX", "INFINITY", "OMEGA", "AURORA", "BEACON",
-                "PULSAR", "COSMOS", "ECLIPSE", "NIGHTFALL", "SOLSTICE",
-                "EQUINOX", "CELESTIAL", "ETHER", "GRAVITY", "UNIVERSE",
-                "HYPERNOVA", "SUPERNOVA", "STARFALL", "GALACTIC",
-                "ASTEROID", "CONSTELLATION", "ORION", "ANDROMEDA",
-                "CASSIOPEIA", "POLARIS", "SIRIUS", "NEBULA", "QUASAR",
-                "BLACKHOLE", "EVENTHORIZON", "ANTIMATTER", "DARKENERGY",
-                "SPACEFRACTURE", "TIMEWARP", "PARADOX", "RECURSION",
-                "ENTROPY", "ANOMALY", "DISTORTION", "FLUX", "EQUILIBRIUM",
-                "CASCADE", "RESONANCE", "SPECTRUM", "VIBRATION",
-                "OSCILLATION", "FREQUENCY", "AMPLITUDE", "WAVELENGTH",
-                "HARMONIC", "MODULATION", "DEMODULATE", "TRANSDUCER",
-                "AMPLIFIER", "OSCILLATOR", "REFRACTION", "DIFFRACTION",
-                "POLARIZATION", "INTERFERENCE", "COHERENCE", "LUMINESCENCE",
-                "PHOSPHORESCENCE", "SCINTILLATION", "CHROMATIC", "ACHROMATIC",
-                "PRISM", "KALEIDOSCOPE", "SPECTRAL", "HOLOGRAPHIC",
-                "OPTICAL", "QUANTUMDOT", "PIXELSHIFT", "RESOLUTION",
-                "ANTIALIAS", "TEXTUREMAP", "SHADING", "RENDERING",
-                "RAYS", "TRACING", "FRACTAL", "TESSELLATION", "VORONOI",
-                "ALGORITHM", "HEURISTIC", "ITERATION", "FUNCTION",
-                "SUBROUTINE", "PARAMETER", "VARIABLE", "CONSTANT",
-                "OPERATOR", "SYNTAX", "SEMANTIC", "LEXICAL", "PARSER",
-                "COMPILER", "INTERPRETER", "DEBUGGER", "PROFILER",
-                "REPOSITORY", "VERSIONING", "COMMIT", "BRANCH", "MERGE",
-                "FORK", "PULLREQUEST", "DEPLOYMENT", "AUTOMATION",
-                "INTEGRATION", "VALIDATION", "TESTING", "MONITORING",
-                "LOGGING", "ANALYSIS", "OPTIMIZATION", "SCALABILITY",
-                "RESILIENCE", "REDUNDANCY", "BACKUP", "RECOVERY",
-                "AUTHENTICATION", "AUTHORIZATION", "ENCRYPTION",
-                "DECRYPTION", "HASHTAG", "SALT", "KEY", "CERTIFICATE",
-                "PROTOCOL", "ENDPOINT", "FIREWALL", "INTRUSION",
-                "VULNERABILITY", "EXPLOIT", "MALWARE", "RANSOMWARE",
-                "PHISHING", "SPAM", "DDOS", "BOTNET", "SECURITY",
-                "PRIVACY", "ANONYMITY", "TRUST", "CONSENT", "TRANSPARENCY",
-                "BLOCKCHAIN", "CRYPTOCURRENCY", "SMARTCONTRACT",
-                "DECENTRALIZED", "DISTRIBUTED", "CONSENSUS", "LEDGER",
-                "MINING", "STAKING", "FORKING", "SHARDING", "SCALABLE",
-                "IMMUTABLE", "AUDITABLE", "VERIFIABLE", "TRUSTLESS",
-                "ORACLE", "DAO", "WEB3", "METAVERSE", "AVATAR",
-                "NFT", "TOKEN", "SMARTASSET", "DIGITALART", "COLLECTIBLE",
-                "GAMIFICATION", "VIRTUALREALITY", "AUGMENTEDREALITY",
-                "MIXEDREALITY", "IMMERSION", "PRESENCE", "INTERACTION",
-                "TELEPRESENCE", "TELEMETRY", "SIMULATION", "MODELING",
-                "ANALYTICS", "VISUALIZATION", "DATAMINING", "MACHINELEARNING",
-                "ARTIFICIALINTELLIGENCE", "NEURALNETWORK", "DEEPLEARNING",
-                "ALGORITHM", "PREDICTION", "CLASSIFICATION", "REGRESSION",
-                "CLUSTERING", "RECOMMENDATION", "AUTOMATION", "ROBOTICS",
-                "CYBERNETICS", "BIONICS", "ENHANCEMENT", "TRANSHUMANISM",
-                "SINGULARITY", "UTOPIA", "DYSTOPIA", "POSTAPOCALYPTIC",
-                "SURVEILLANCE", "CONTROL", "RESISTANCE", "HACKTIVISM",
-                "ANARCHY", "REVOLUTION", "EVOLUTION", "ADAPTATION",
-                "RESILIENCE", "SUSTAINABILITY", "REGENERATION", "RENEWAL",
-                "EMERGENT", "SYNERGY", "HOLISTIC", "CONNECTEDNESS",
-                "INTERDEPENDENCE", "GLOBALIZATION", "LOCALIZATION",
-                "COMMUNITY", "COLLABORATION", "OPENSOURCE", "CREATIVITY",
-                "INNOVATION", "DISRUPTION", "TRANSFORMATION", "ADAPTABILITY",
-                "AGILITY", "FLEXIBILITY", "SCALABILITY", "EFFICIENCY",
-                "OPTIMIZATION", "AUTOMATION", "INTELLIGENCE", "WISDOM",
-                "KNOWLEDGE", "UNDERSTANDING", "AWARENESS", "CONSCIOUSNESS",
-                "PERCEPTION", "SENSATION", "EMOTION", "FEELING",
-                "INTUITION", "INSPIRATION", "VISION", "DREAM", "IMAGINATION",
-                "FANTASY", "REALITY", "ILLUSION", "PERCEPTION", "SUBJECTIVE",
-                "OBJECTIVE", "QUANTIFIABLE", "QUALITATIVE", "MEASURABLE",
-                "EMPIRICAL", "THEORETICAL", "ABSTRACT", "CONCRETE",
-                "VIRTUAL", "DIGITAL", "ANALOG", "HYBRID", "PHYSICAL",
-                "BIOLOGICAL", "CHEMICAL", "NUCLEAR", "ATOMIC",
-                "SUBATOMIC", "QUANTUM", "COSMOLOGICAL", "GEOLOGICAL",
-                "ENVIRONMENTAL", "SOCIAL", "POLITICAL", "ECONOMIC",
-                "CULTURAL", "HISTORICAL", "PHILOSOPHICAL", "PSYCHOLOGICAL",
-                "SPIRITUAL", "ETHICAL", "MORAL", "LEGAL", "JUSTICE",
-                "EQUALITY", "LIBERTY", "FREEDOM", "RESPONSIBILITY",
-                "ACCOUNTABILITY", "TRANSPARENCY", "HONESTY", "INTEGRITY",
-                "TRUSTWORTHINESS", "RELIABILITY", "CONSISTENCY",
-                "PREDICTABILITY", "CERTAINTY", "UNCERTAINTY",
-                "AMBIGUITY", "COMPLEXITY", "CHAOS", "ORDER", "STRUCTURE",
-                "PATTERN", "REPETITION", "VARIATION", "DIVERSITY",
-                "UNITY", "HARMONY", "BALANCE", "EQUILIBRIUM",
-                "STABILITY", "CHANGE", "TRANSFORMATION", "EVOLUTION",
-                "PROGRESS", "DECAY", "ENTROPY", "RENEWAL", "REGENERATION",
-                "RESILIENCE", "SUSTAINABILITY", "FLOURISHING", "THRIVING",
-                "WELLBEING", "HAPPINESS", "FULFILLMENT", "MEANING",
-                "PURPOSE", "CONNECTION", "BELONGING", "LOVE",
-                "COMPASSION", "EMPATHY", "KINDNESS", "GENEROSITY",
-                "GRATITUDE", "JOY", "PEACE", "SERENITY", "TRANQUILITY",
-                "CONTENTMENT", "SATISFACTION", "BLISS", "ECSTASY",
-                "NIRVANA", "ENLIGHTENMENT", "TRANSCENDENCE", "DIVINITY",
-                "ETERNITY", "INFINITUDE", "LIMITLESSNESS", "UNBOUNDEDNESS",
-                "UNIVERSALITY", "ONENESS", "WHOLENESS", "COMPLETENESS",
-                "PERFECTION", "IDEALITY", "BEAUTY", "SUBLIMITY",
-                "AWE", "WONDER", "MYSTERY", "ENCHANTMENT", "MAGIC",
-                "SERENDIPITY", "COINCIDENCE", "SYNCHRONICITY",
-                "DESTINY", "FATE", "KARMA", "REINCARNATION",
-                "IMMORTALITY", "TIMELESSNESS", "INFINITEPOTENTIAL",
-                "UNCONDITIONAL", "UNBREAKABLE", "INDESTRUCTIBLE",
-                "UNSTOPPABLE", "INVINCIBLE", "UNCONQUERABLE",
-                "UNYIELDING", "UNWAVERING", "STEADFAST", "RESOLUTE",
-                "DETERMINED", "PERSISTENT", "PERSEVERING", "TENACIOUS",
-                "RELENTLESS", "UNREMITTING", "INEXORABLE", "UNCOMPROMISING",
-                "AUTHENTIC", "GENUINE", "SINCERE", "TRUE", "REAL",
-                "LEGITIMATE", "VALID", "VERIFIABLE", "TRUSTED",
-                "REPUTABLE", "RESPECTED", "ADMIRED", "HONORED",
-                "VENERATED", "REVERED", "EXALTED", "GLORIFIED",
-                "SANCTIFIED", "HOLY", "SACRED", "DIVINE", "BLESSED",
-                "ENLIGHTENED", "AWAKENED", "LIBERATED", "EMANCIPATED",
-                "EMPOWERED", "INSPIRED", "MOTIVATED", "DRIVEN",
-                "PASSIONATE", "ZEALOUS", "ARDENT", "FERVENT",
-                "ENTHUSIASTIC", "EXCITED", "THRILLED", "ELATED",
-                "JOYFUL", "RADIANT", "ILLUMINATED", "BRILLIANT",
-                "SHINING", "GLOWING", "SPARKLING", "DAZZLING",
-                "MESMERIZING", "CAPTIVATING", "ENCHANTING", "FASCINATING",
-                "INTRIGUING", "MYSTERIOUS", "SEDUCTIVE", "ALLURING",
-                "TEMPTING", "IRRESISTIBLE", "UNFORGETTABLE", "MEMORABLE",
-                "ICONIC", "LEGENDARY", "EPIC", "MONUMENTAL",
-                "HISTORIC", "SIGNIFICANT", "IMPORTANT", "ESSENTIAL",
-                "CRUCIAL", "VITAL", "NECESSARY", "INDISPENSABLE",
-                "INVALUABLE", "PRICELESS", "TIMELESS", "ETERNAL",
-                "PERMANENT", "ENDURING", "LASTING", "ABIDING",
-                "UNCHANGING", "CONSTANT", "STABLE", "SECURE",
-                "SAFE", "PROTECTED", "SHIELDED", "GUARDED",
-                "DEFENDED", "FORTIFIED", "INVULNERABLE", "IMPREGNABLE",
-                "RESISTANT", "DURABLE", "ROBUST", "STRONG",
-                "POWERFUL", "MIGHTY", "FORCEFUL", "POTENT",
-                "VIRULENT", "TOXIC", "LETHAL", "FATAL", "DANGEROUS",
-                "HAZARDOUS", "PERILOUS", "RISKY", "UNSAFE", "VULNERABLE",
-                "EXPOSED", "DEFENSELESS", "UNPROTECTED", "HELPLESS",
-                "POWERLESS", "WEAK", "FRAIL", "FRAGILE", "BRITTLE",
-                "DELICATE", "FINE", "THIN", "SLENDER", "LIGHT",
-                "AIRY", "ETHEREAL", "GOSSAMER", "TRANSPARENT",
-                "OPAQUE", "LUCID", "CLEAR", "VISIBLE", "HIDDEN",
-                "SECRET", "CLANDESTINE", "COVERT", "SURREPTITIOUS",
-                "FURTIVE", "STEALTHY", "SNEAKY", "SLY", "CRAFTY",
-                "CUNNING", "INGENIOUS", "CLEVER", "SHREWD", "ASTUTE",
-                "SAGACIOUS", "WISE", "PRUDENT", "DISCREET", "CAUTIOUS",
-                "CIRCUMSPECT", "VIGILANT", "ALERT", "AWARE", "MINDFUL",
-                "CONSCIENTIOUS", "DILIGENT", "ASSIDUOUS", "SEDULOUS",
-                "INDUSTRIOUS", "PRODUCTIVE", "EFFICIENT", "ORGANIZED",
-                "SYSTEMATIC", "METHODICAL", "LOGICAL", "RATIONAL",
-                "REASONABLE", "SENSIBLE", "PRACTICAL", "REALISTIC",
-                "DOWNTOEARTH", "GROUNDED", "ANCHORED", "ROOTED",
-                "ESTABLISHED", "ENTRENCHED", "INGRAINED", "DEEPLYHELD",
-                "FUNDAMENTAL", "BASIC", "SIMPLE", "EASY", "STRAIGHTFORWARD",
-                "UNCOMPLICATED", "UNADORNED", "PLAIN", "MODEST",
-                "HUMBLE", "MEEK", "GENTLE", "KIND", "COMPASSIONATE",
-                "EMPATHETIC", "CARING", "NURTURING", "SUPPORTIVE",
-                "ENCOURAGING", "INSPIRING", "UPLIFTING", "POSITIVETHINKING",
-                "OPTIMISTIC", "HOPEFUL", "CONFIDENT", "ASSURED",
-                "CERTAIN", "SURE", "DEFINITE", "ABSOLUTE", "UNQUESTIONABLE",
-                "IRREFUTABLE", "INCONTROVERTIBLE", "UNDENIABLE",
-                "MANIFEST", "EVIDENT", "APPARENT", "OBVIOUS", "SELF-EVIDENT",
-                "CLEARCUT", "UNAMBIGUOUS", "PRECISE", "ACCURATE",
-                "EXACT", "CORRECT", "TRUE", "VALID", "SOUND",
-                "RELIABLE", "TRUSTWORTHY", "FAITHFUL", "LOYAL",
-"GLITCHMODE", "BYTECRASH", "MEMFRAG", "VIRAL", "C0DEX", "SYNTHWAVE", "RETROBYTE", "PIXELDUST", "WIREFRAME", "N3ON", "DARKNET", "HARDLINE", "UPLINK", "DOWNLINK", "REPLICANT",
-                "VOIDLOOP", "HYPERLINK", "QUANTUM", "TELEPORT", "SINGULARITY",
-                "ECHO", "MIRAGE", "VAPOR", "HALFLIFE", "PHANTOM",
-                "OVERFLOW", "ZEROZONE", "DRAGONFIRE", "NOVA", "ZENITH",
-                "APEX", "INFINITY", "OMEGA", "AURORA", "BEACON",
-                "PULSAR", "COSMOS", "ECLIPSE", "NIGHTFALL", "SOLSTICE",
-                "EQUINOX", "CELESTIAL", "ETHER", "GRAVITY", "UNIVERSE",
-                "HYPERNOVA", "SUPERNOVA", "STARFALL", "GALACTIC",
-                "ASTEROID", "CONSTELLATION", "ORION", "ANDROMEDA",
-                "CASSIOPEIA", "POLARIS", "SIRIUS", "NEBULA", "QUASAR",
-                "BLACKHOLE", "EVENTHORIZON", "ANTIMATTER", "DARKENERGY",
-                "SPACEFRACTURE", "TIMEWARP", "PARADOX", "RECURSION",
-                "ENTROPY", "ANOMALY", "DISTORTION", "FLUX", "EQUILIBRIUM",
-                "CASCADE", "RESONANCE", "SPECTRUM", "VIBRATION",
-                "OSCILLATION", "FREQUENCY", "AMPLITUDE", "WAVELENGTH",
-                "HARMONIC", "MODULATION", "DEMODULATE", "TRANSDUCER",
-                "AMPLIFIER", "OSCILLATOR", "REFRACTION", "DIFFRACTION",
-                "POLARIZATION", "INTERFERENCE", "COHERENCE", "LUMINESCENCE",
-                "PHOSPHORESCENCE", "SCINTILLATION", "CHROMATIC", "ARCH", "ACHROMATIC", "PRISM", "KALEIDOSCOPE", "SPECTRAL", "HOLOGRAPHIC",
-                "OPTICAL", "QUANTUMDOT", "PIXELSHIFT", "RESOLUTION",
-                "ANTIALIAS", "TEXTUREMAP", "SHADING", "RENDERING",
-                "RAYS", "TRACING", "FRACTAL", "TESSELLATION", "VORONOI",
-                "ALGORITHM", "HEURISTIC", "ITERATION", "FUNCTION",
-                "SUBROUTINE", "PARAMETER", "VARIABLE", "CONSTANT",
-                "OPERATOR", "SYNTAX", "SEMANTIC", "LEXICAL", "PARSER",
-                "COMPILER", "INTERPRETER", "DEBUGGER", "PROFILER",
-                "REPOSITORY", "VERSIONING", "COMMIT", "BRANCH", "MERGE",
-                "FORK", "PULLREQUEST", "DEPLOY MENT", "AUTOMATION", "INTEGRATION", "VALIDATION", "TESTING", "MONITORING",
-                "LOGGING", "ANALYSIS", "OPTIMIZATION", "SCALABILITY",
-                "RESILIENCE", "REDUNDANCY", "BACKUP", "RECOVERY",
-                "AUTHENTICATION", "AUTHORIZATION", "ENCRYPTION",
-                "DECRYPTION", "HASHTAG", "SALT", "KEY", "CERTIFICATE",
-                 "GLITCHMODE", "BYTECRASH", "MEMFRAG", "VIRAL", "C0DEX", "SYNTHWAVE", "RETROBYTE", "PIXELDUST", "WIREFRAME", "N3ON", "DARKNET", "HARDLINE", "UPLINK", "DOWNLINK", "REPLICANT",
-                "D4T4-BURN", "N3ON_V1RU5", "CYBER-PUNK", "GL1TCH//WAVE", "404-ERROR", "SYSFAIL::REBOOT", "HACK_THE_PLANET", "BYTE-CRASH", "NULL-SEC", "OVERCLOCK_FATAL", "REB00T_MATRIX", "N3T-DECRYPT", "ENCRYPTED_SIGNAL", "CRASH//OVERRIDE", "W1R3D-PIXEL", "NO1SE_FREQ", "JACK_IN_NOW", "DEFRAG-MEMORY", "BINARY_CODEX", "SYNTHWAVE_DREAM", "DYSTOPIAN_FUTURE", "NEXUS-7", "NAN0-TECH", "ROGUE_AI", "MOD-PATCH", "EXE-KILL", "SYS32_DELETE", "OVERRIDE-ALL", "REZ-THE_GRID", "SHADOWRUNNER", "ICE-BREAKER", "DECK-RUNNER", "NETRUNNER_PRO", "CYBERNETIC_DREAMS", "AUGMENTED_REALITY", "CHROMED_OUT", "GRID-SURFER", "GHOST_IN_THE_MACHINE", "Z3R0-DAY", "1MMORTAL_COIL", "IMPLANT-REJECTED", "SPLICER_UNIT", "SYNAPSE_BURNOUT", "GLITCHWAVE_FM", "FREQSHIFT_PROTOCOL", "DATADIVE_COMPLETE", "NEONCORE_MELTDOWN", "V1RTUAL_GHOST", "D3CRYPT_FAIL", "SPECTRE-OPS", "PHREAK_OUT", "TERMINAL_VELOCITY", "PROTOCOL_7", "SUBROUTINE_ERROR", "DDOS_ATTACK", "ROOTKIT_INSTALLED", "SYSOP_PRIVILEGE", "FIREWALL_BREACHED", "BLACK_ICE_COUNTERMEASURE", "CYBERSPACE_ODYSSEY", "GLITCHMODE_ACTIVE", "BYTECRASH_RECOVERY", "MEMFRAG_detected", "VIRAL_LOAD", "C0DEX_UNSEALED", "SYNTHWAVE_NIGHTS", "RETROBYTE_STYLE", "PIXELDUST_STORM", "WIREFRAME_CITY", "N3ON_GLOW", "DARKNET_CONNECTION", "HARDLINE_DIRECT", "UPLINK_STABLE", "DOWNLINK_CORRUPTED", "REPLICANT_RETIRED",
-                "GL1TCH-ART", "DATA_STREAM", "NEON_NOIR", "CYBER_WAR", "404_NOT_FOUND", "SYS_SHOCK", "HACKTIVIST", "TERA-BYTE", "V1RAL_SPREAD", "NULL_POINTER", "OVERDRIVE", "FATAL_EXCEPTION", "COLD_REBOOT", "MATRIX_CODE", "N3URAL_NET", "DECRYPTION_KEY", "ENCRYPTION_LAYER", "SYSTEM_CRASH", "WIRED_REFLEXES", "PIXEL_PERFECT", "WHITE_NOISE", "ERROR_CODE", "HIGH_FREQ", "JACK_OUT", "DEFRAG_COMPLETE", "MEMORY_DUMP", "BINARY_SOUL", "CODEX_ENTRY", "SYNTHETIC_LIFE", "DYSTOPIAN_REALITY", "HELLO_FUTURE", "NEXUS-6", "NANO_MACHINES", "ROGUE_ENTITY", "MODDED_CODE", "PATCH_TUESDAY", "EXECUTE_ORDER_66", "OVERRIDE_FAILED", "REZ_ME", "SHADOWRUN_RETURNS", "BLACK_ICE_WALL", "DECKED_OUT", "NETRUN_SUCCESS", "CYBERNETIC_ENHANCEMENT", "AUG_FAILURE", "CHROME_FLESH", "GRID_FAILURE", "GHOST_PROTOCOL", "Z3R0_TOLERANCE", "1MMORTAL_ENGINE", "IMPLANT_MALFUNCTION", "GENE_SPLICER", "SYNAPSE_OVERLOAD", "GL1TCHWAVE_RADIO", "FREQ_JAMMER", "DATADIVE_ABORTED", "NEONCORE_REACTOR", "V1RTUAL_REALITY", "D3CRYPT_SUCCESS", "SPECTRE_AGENT", "PHREAK_AND_GEEK", "TERMINAL_ACCESS", "PROTOCOL_VIOLATION", "SUBROUTINE_LOOP", "DDOS_MITIGATION", "ROOTKIT_REMOVED", "SYSOP_BANNED", "FIREWALL_PENETRATION", "ICE_PICK", "CYBERSPACE_COWBOY", "GLITCHMODE_ENGAGED", "BYTECRASH_IMMINENT", "MEMFRAG_CLEANUP", "VIRAL_MARKETING", "C0DEX_BREAKER", "SYNTHWAVE_SUNSET", "RETROBYTE_GAMES", "PIXELDUST_TRAIL", "WIREFRAME_WORLD", "N3ON_DEMON", "DARKNET_EXPLORER", "HARDLINE_FAILURE", "UPLINK_FAILED", "DOWNLINK_COMPLETE", "REPLICANT_DETECTED",
-                "D4T4_C0RRUPT10N", "N30N_GL1TCH", "CYB3R_PUNK", "V1RU5__INJECTED", "H4CK_THE_GIBSON", "NULL_VOID", "0V3RCL0CK", "F4T4L_3RR0R", "M4TR1X_R3L04DED", "D3CRYPT10N", "W1R3D_IN", "P1X3L_BL33D", "N01S3_C4NC3LL4T10N", "J4CK_1N_D3CK_0UT", "B1N4RY_C0D3", "SYNTH_W4V3", "DYST0P14_N0W", "N4N0_SW4RM", "R0GU3_41", "M0DD3D_C0D3", "SH4D0WRUN", "1C3_W4LL", "N3TRUNN3R", "CYB3RN3T1C", "CHR0M3D", "GH0ST_1N_TH3_SH3LL", "Z3R0_D4Y_3XPL01T", "1MM0RT4L1TY_C0D3", "SYN4PS3_F1R3", "GL1TCH_W4V3S", "D4T4D1V3", "N30NC0R3", "V1RTU4L_S3LF", "D3CRYPT_TH3_C0D3X", "SP3CTR3_0PS", "PHR34K_FREQUENCY", "T3RM1N4L_ERR0R", "PR0T0C0L_BR34CH", "SUBR0UT1N3_FAIL", "DD0S_W4V3", "R00TK1T_D3T3CT3D", "F1R3W4LL_BYP4SS", "BL4CK_1C3", "CYB3RSP4C3", "GL1TCH_M0D3", "BYT3CR4SH", "M3MFR4G", "V1R4L_C4SC4D3", "C0D3X_CR4CK3D", "R3TR0BYT3", "P1X3LDUST", "W1R3FR4M3", "D4RKN3T", "H4RDL1N3", "UPL1NK", "D0WNL1NK", "R3PL1C4NT",
-                "DATA-BENT", "NEON-SOAKED", "CYBER-SHELL", "GLITCH-STORM", "404-SOUL", "SYS-CRASH", "GIBSON-HACK", "KILO-BYTE", "VIRUS-SCAN", "NULL-TERMINATED", "OVERCLOCK-NOW", "FATAL-404", "REBOOT-LOOP", "MATRIX-GLITCH", "NET-HUNTER", "DECRYPT-SEQUENCE", "ENCRYPT-ALL", "CRASH-AND-BURN", "WIRED-HEAD", "PIXEL-GRID", "NOISE-FLOOR", "ERROR-CASCADE", "FREQ-OUT", "JACK-POINT", "DEFRAG-ERROR", "MEMORY-HOLE", "BINARY-RAIN", "CODEX-VIOLATION", "SYNTH-FLESH", "DYSTOPIA-2077", "FUTURE-SHOCK", "NEXUS-PROTOCOL", "NANO-PLAGUE", "AI-GOD", "MOD-CHIP", "PATCH-FAILURE", "EXE-CORRUPT", "SYS32-WIPE", "OVERRIDE-CODE", "REZ-POINT", "SHADOW-NET", "ICE-BURN", "DECK-WIPE", "NETRUN-FAIL", "CYBER-PSYCHO", "AUG-REJECTION", "CHROME-POISONING", "GRID-RUNNER", "GHOST-HUNTER", "Z3R0-SQUAD", "1MMORTAL-ERROR", "IMPLANT-SCAN", "SPLICER-DEN", "SYNAPSE-CRASH", "GLITCHWAVE-PIRATE", "FREQSHIFT-KEY", "DATADIVE-LOGS", "NEONCORE-PULSE", "V1RTUAL-HELL", "D3CRYPT-KEY", "SPECTRE-CELL", "PHREAK-BOX", "TERMINAL-SHOCK", "PROTOCOL-X", "SUBROUTINE-GHOST", "DDOS-SHIELD", "ROOTKIT-HUNTER", "SYSOP-GODMODE", "FIREWALL-DOWN", "BLACK-ICE-NIGHTMARE", "CYBERSPACE-JUNKIE", "GLITCHMODE-FAIL", "BYTECRASH-SEQUENCE", "MEMFRAG-OVERLOAD", "VIRAL-OUTBREAK", "C0DEX-GATE", "SYNTHWAVE-CITY", "RETROBYTE-BLUES", "PIXELDUST-ECHO", "WIREFRAME-PRISON", "N3ON-RAIN", "DARKNET-MARKET", "HARDLINE-CUT", "UPLINK-JAMMED", "DOWNLINK-THROTTLED", "REPLICANT-DREAMS",
-                "DATAFORM", "NEON GHOST", "CYBERPULSE", "GLITCHCORE", "404-LIFE", "SYSBOMB", "HACKNET", "MEGABYTE", "VIRUS_BOMB", "NULL_reference", "OVERCLOCK_ZONE", "FATAL_BLUE_SCREEN", "REBOOT_SEQUENCE", "MATRIX_ARCHITECT", "NET_SPECTRE", "DECRYPT_FAILURE", "ENCRYPT_ EVERYTHING", "CRASHDUMP", "WIRED_WARRIOR", "PIXEL_MESSIAH", "NOISE_SIGNAL", "ERROR_IN_MATRIX", "FREQ_BAND", "JACK_IN_SLIP_OUT", "DEFRAG_YOUR_MIND", "MEMORY_CORRUPTION", "BINARY_SUNSET", "CODEX_NULL", "SYNTH_SOUL", "DYSTOPIA_LIMITED", "FUTURE_IS_NOW", "NEXUS-PRIME", "NANO_BOTS", "AI_REBELLION", "MOD_CULTURE", "PATCH_DAY", "EXE_BOMB", "SYS32_ERROR", "OVERRIDE_ACCEPTED", "REZ_THE_DEAD", "SHADOWRUN_DATA_HAVEN", "ICE_WALLS", "DECK_BUILDER", "NETRUN_GEAR", "CYBERNETIC_REVOLUTION", "AUG_SHOP", "CHROME_AND_PAIN", "GRID_LOCKDOWN", "GHOST_IN_MY_HEAD", "Z3R0_HOUR", "1MMORTAL_PROTOCOL", "IMPLANT_CITY", "SPLICER_TECH", "SYNAPSE_FAILURE", "GL1TCHWAVE_AESTHETIC", "FREQSHIFT_ERROR", "DATADIVE_GEAR", "NEONCORE_POWER", "V1RTUAL_NIGHTMARE", "D3CRYPT_TOOL", "SPECTRE_NETWORK", "PHREAK_PHONE", "TERMINAL_BURN", "PROTOCOL_OMEGA", "SUBROUTINE_DAEMON", "DDOS_FOR_HIRE", "ROOTKIT_PAYLOAD", "SYSOP_RIGHTS", "FIREWALL_MELTDOWN", "BLACK_ICE_FIELD", "CYBERSPACE_PIRATE", "GLITCHMODE_OVERLOAD", "BYTECRASH_ANALYSIS", "MEMFRAG_ERROR", "VIRAL_PAYLOAD", "C0DEX_ARCHIVE", "SYNTHWAVE_BEACH", "RETROBYTE_DREAMS", "PIXELDUST_MEMORY", "WIREFRAME_GHOST", "N3ON_DREAMS", "DARKNET_GHOST", "HARDLINE_TO_HELL", "UPLINK_DENIED", "DOWNLINK_INTERCEPTED", "REPLICANT_TEARS",
-                "D4T4SP1R4L", "N30N-SH4D0W", "CYB3R//SL4YER", "GL1TCH_M4TR1X", "404//N0T_F0UND", "5Y5-FAIL", "H4CK-TH3-W0RLD", "G1G4-BYT3", "V1RU5-L04D", "NULL-S3CT0R", "0V3RCL0CK-W4RN1NG", "F4T4L-5Y5-3RR0R", "R3B00T_PR0MPT", "M4TR1X-H4S-Y0U", "N3T-G0D", "D3CRYPT-K3Y", "3NCRYPT-TH3-D4T4", "CR45H-R3P0RT", "W1R3D-G0D", "P1X3L-P3RF3CT", "N01S3-FL00R", "3RR0R-L0G", "FR3Q-H0P", "J4CK_1N_F41L", "D3FR4G-DR1V3", "M3M0RY-L34K-D3T3CT3D", "B1N4RY-G0D", "C0D3X-L0CK3D", "SYNTH-DR34M", "DY5T0P14-L1V35", "FUTUR3-PR00F", "N3XU5-C0NN3CT10N", "N4N0-C0NSTRUCT", "41-G0D-C0MPL3X", "M0D-M4N14", "P4TCH-N0T-F0UND", "3X3-B0MB", "5Y532-C0RRUPT", "0V3RR1D3-C0D3", "R3Z-1N-P34C3", "5H4D0WRUN-L3G3ND", "1C3-C0LD", "D3CK-M45T3R", "N3TRUN-J0CK3Y", "CYB3RN3T1C-L1MB", "4UG-D3N13D", "CHR0M3-J0CK3Y", "GR1D-C0LL4PS3", "GH05T-W4LK3R", "Z3R0-C00L", "1MM0RT4L-S0UL", "1MPL4NT-SH0CK", "5PL1C3R-GH05T", "SYN4PS3-D3L4Y", "GL1TCHW4V3-MUS1C", "FR3Q5H1FT-K3Y", "D4T4D1V3-SU1T", "N30NC0R3-BL45T", "V1RTU4L-GH05T", "D3CRYPT-M45T3R", "5P3CTR3-GH05T", "PHR34K-C0D3", "T3RM1N4L-J0CK3Y", "PR0T0C0L-Z3R0", "5UBR0UT1N3-H4CK", "DD0S-BL4CK0UT", "R00TK1T-SC4N", "5Y50P-D3L3T3", "F1R3W4LL-BL4ST", "BL4CK_1C3_CURT41N", "CYB3RSP4C3-M4TR1X", "GL1TCHM0D3-UNL0CK3D", "BYT3CR4SH-C0D3", "M3MFR4G-W4RN1NG", "V1R4L-SYNDR0M3", "C0D3X-BR34K", "SYNTHW4V3-DR1V3", "R3TR0BYT3-CR4SH", "P1X3LDUST-DR34M", "W1R3FR4M3-C4G3", "N30N-L1GHT-N1GHTM4R3", "D4RKN3T-H4CK", "H4RDL1N3-C0NN3CT", "UPL1NK-S3CUR3", "D0WNL1NK-C0RRUPT3D", "R3PL1C4NT-BLU3S",
-                "DATA//LEAK", "NEON::BURN", "CYBER_OVERLOAD", "GLITCH//LOGIC_BOMB", "404_DEAD_LINK", "SYS.FAIL", "HACK.THE.GIBSON", "BYTE.ME", "V1RUS.EXE", "NULL.SYS", "OVERCLOCK.FAIL", "FATAL.SYS.ERROR", "REBOOT.REQUIRED", "MATRIX.FAILURE", "N3T.WAR", "DECRYPT.LOOP", "ENCRYPT.KEY", "CRASH.REPORT.SEND", "WIRED.SYNAPSES", "PIXEL.BLEED", "NOISE.GENERATOR", "ERROR.LOG.FULL", "FREQ.SCANNER", "JACK.IN.FAIL", "DEFRAG.LOOP", "MEMORY.WIPE", "BINARY.VOID", "CODEX.ERROR", "SYNTH.ERROR", "DYSTOPIA.2099", "FUTURE.ERROR", "NEXUS.FAILURE", "NANO.DEATH", "AI.Singularity", "MOD.FAILURE", "PATCH.ERROR", "EXE.ERROR", "SYS32.WIPE.EXE", "OVERRIDE.DENIED", "REZ.ERROR", "SHADOWRUN.FAILURE", "ICE.FAILURE", "DECK.ERROR", "NETRUN.ABORT", "CYBERNETIC.FAILURE", "AUG.ERROR", "CHROME.ERROR", "GRID.ERROR", "GHOST.ERROR", "Z3R0.ERROR", "1MMORTAL.FAILURE", "IMPLANT.ERROR", "SPLICER.ERROR", "SYNAPSE.ERROR", "GLITCHWAVE.ERROR", "FREQSHIFT.FAILURE", "DATADIVE.ERROR", "NEONCORE.FAILURE", "V1RTUAL.ERROR", "D3CRYPT.ERROR", "SPECTRE.ERROR", "PHREAK.ERROR", "TERMINAL.ERROR", "PROTOCOL.ERROR", "SUBROUTINE.ERROR", "DDOS.ERROR", "ROOTKIT.ERROR", "SYSOP.ERROR", "FIREWALL.ERROR", "BLACK.ICE.ERROR", "CYBERSPACE.ERROR", "GLITCHMODE.ERROR", "BYTECRASH.ERROR", "MEMFRAG.FAILURE", "VIRAL.ERROR", "C0DEX.FAILURE", "SYNTHWAVE.ERROR", "RETROBYTE.FAILURE", "PIXELDUST.ERROR", "WIREFRAME.ERROR", "N3ON.ERROR", "DARKNET.ERROR", "HARDLINE.ERROR", "UPLINK.ERROR", "DOWNLINK.ERROR", "REPLICANT.ERROR",
-                "D1G1T4L_S34RCH", "R3B1RTH_C0D3", "F34R_D0T_N3T", "V1RTU4L_PH0B14", "CYB3R_R3SURR3CT10N", "D4T4_GHOST", "S3RV3R_S0UL", "3RR0R_404_F34R_N0T_F0UND", "R3B00T_S3QU3NC3", "D1G1T4L_H3LLSC4P3", "N3W_FL3SH_V2.0", "F34R_1N_TH3_M4CH1N3", "S3A_0F_B1N4RY", "R3B0rN_H4CK3R", "F34RC0M_V1RUS", "D1G1T4L_ABYSS", "C0D3_CHRYS4L1S", "N3TW0RK_N1GHTM4R3", "D4T4STR34M_D3SC3NT", "R3C0MP1L3D_L1F3", "PH0B1A_PR0T0C0L", "0N11N3_0C34N", "R3B1RTH_ALG0R1THM", "D0WNL04D1NG_F34R", "D1G1T4L_DECAY", "R3G3N3R4T3_ID", "F34R_FR4GM3NT", "S3A_OF_N01S3", "R3B0rN_THR0UGH_W1R3S", "F34R_PACKET", "D1G1T4L_SH4D0W", "R3SURR3CT10N_B1T", "F34RD0TC0M_LOGON", "TH3_D1G1T4L_V01D", "R3B0rN_AS_D4T4", "T3RR0R_B1T3", "D33P_S3A_C0D1NG", "R3WR1TT3N_S0UL", "F34R_OF_THE_D4RK_W3B", "D1G1T4L_DR0WN1NG", "R3B0rN_1N_S1L1C0N", "F34R_THE_D1SC0NN3CT", "0C3AN_OF_L1GHT", "R3B0rN_GL1TCH", "F34R.EXE", "D1G1T4L_PANDEMONIUM", "R3B0rN_FROM_4SH", "F34R_IN_YOUR_CACHE", "D1G1T4L_T3MP3ST", "R3B0rN_CYB3RN3T1C", "F34R_THE_LAG", "GHOST_IN_THE_S3A", "R3B0rN_UNDELETED", "F34R_IS_A_V1RUS", "D1G1T4L_R3QU13M", "R3B0rN_V1RTU4LLY", "F34R_OF_A_BL4NK_SCR33N", "D1G1T4L_TSUN4M1", "S3C0ND_L1F3_C0D3", "F34R_IN_THE_FIREWALL", "S3A_OF_LOST_S0ULS", "R3B0rN_BY_TH3_BYT3", "F34R_D0T_GOV", "D1G1T4L_APOCALYPSE", "R3B0rN_IN_THE_GR1D", "F34R_LOOP", "D33P_D1G1T4L", "R3B0rN_UNPLUGG3D", "F34R_TH3_P1NG", "THE_D1G1T4L_MAELSTROM", "R3B0rN_IN_CHAOS", "F34R_BUFFER_OVERFLOW", "D1G1T4L_LIMB0", "R3B0rN_AFT3R_CR4SH", "F34R_PROCESS", "S3A_OF_CORRUPTION", "R3B0rN_FROM_NOISE", "F34R_OF_THE_UNKNOWN_USER", "D1G1T4L_ECH0", "R3B0rN_LOG1C_B0MB", "F34R_ACCESS_DENIED", "GHOST_IN_THE_D4T4", "R3B0rN_THROUGH_FIREWALL", "F34R_D0T_ORG", "D1G1T4L_PURG4T0RY", "R3B0rN_IN_A_SIMULATION", "F34R_OF_DELETION", "S3A_OF_SYNAPSES", "R3B0rN_FROM_A_BACKUP", "F34R_THE_4DM1N", "D1G1T4L_NEMESIS", "R3B0rN_AS_A_PHANTOM", "F34R_KERNEL_PANIC", "D1G1T4L_OCEANIC", "R3B0rN_BY_AI", "F34R_OF_THE_RED_SCREEN", "D4T4_M4ELSTR0M", "R3B0rN_IN_THE_NET", "F34R_OF_BEING_WATCHED", "D1G1T4L_LEVIATHAN", "R3B0rN_IN_CODE",
-                "DEDICATED", "COMMITTED", "DEVOTED", "AR", "ANNE FABER", "RIVER LYLE R."]
-                 
+  const lexicon = [
+    'FONTBURN', 'SIGNAL//HEAT', 'GLITCH POETRY', 'NEON STATIC', 'TYPEFIRE', 'RASTER NOISE',
+    'SYNTH ERROR', 'AESTHETIC PANIC', 'VECTOR BLOOM', 'BRIGHT DECAY', 'WARP SCRIPT', 'SCAN SOUL',
+    'DIGITAL EMBER', 'POLAR GHOST', 'PHASE SHIFT', 'KERNEL SONG', 'METRIC STORM', 'LUMA FUGUE',
+    'CHROMA HISS', 'VOID THREAD', 'SPECTRAL TYPE', 'REDLINE MEMORY', 'NOIR MATRIX', 'MOTION GLYPH',
+    'GLASS CODE', 'GRAIN HALO', 'HYPER NOISE', 'WAVE FRACTURE', 'PRISM SIGNAL', 'ELECTRIC DUST'
+  ];
+
+  const stream = [];
   const renderFn = () => {
     const strength = getStrength();
     if (strength <= 0) return;
-        let text;
-        if (Math.random() < 0.5) {
-            // Create a mashup
-            const phrase1 = keyPhrases[Math.floor(Math.random() * keyPhrases.length)];
-            const phrase2 = phrases[Math.floor(Math.random() * phrases.length)];
-            const separator = Math.random() < 0.5 ? " " : "-";
-            text = phrase1 + separator + phrase2;
-        } else {
-            // Use a phrase from the original list
-            text = phrases[Math.floor(Math.random() * phrases.length)];
-        }
-    gctx.save();
-    gctx.font = `${10 + Math.random() * 80 * strength}px ${['BlackOut 2AM', 'Courier New', 'Arial', 'Impact', 'Georgia', 'Times New Roman', 'Verdana', 'Trebuchet MS', 'Comic Sans MS'][Math.floor(Math.random() * 9)]}, monospace`;
 
-    // --- Enhanced Hue/Color Cycle Logic ---
-    const hueCycleStrength = effectAlphas['Hue/Color Cycle'] ?? 0;
-    let fillHue, fillSaturation, fillLightness;
-    let shadowHue, shadowSaturation, shadowLightness;
-    let blurAmount;
-    let compositeOperation = 'lighter'; // Default composite operation
+    const model = computeEffectsBlendModel(performance.now());
+    const spawnCount = Math.min(9, Math.max(1, Math.floor(strength * 8 + model.chaos * 2)));
 
-    const blackAndWhiteThreshold = 0.05; // 5% at each end for B&W
-
-    if (hueCycleStrength < blackAndWhiteThreshold) { // Black text
-        fillLightness = 0;
-        shadowLightness = 100;
-        fillSaturation = shadowSaturation = 0;
-        fillHue = shadowHue = 0;
-        blurAmount = 2 + strength * 5; // Sharper
-        compositeOperation = 'multiply'; // Use multiply for pure black text
-    } else if (hueCycleStrength > 1 - blackAndWhiteThreshold) { // White text
-        fillLightness = 100;
-        shadowLightness = 0;
-        fillSaturation = shadowSaturation = 0;
-        fillHue = shadowHue = 0;
-        blurAmount = 2 + strength * 5; // Sharper
-    } else { // Color text
-        const colorRange = 1 - (blackAndWhiteThreshold * 2);
-        const colorProgress = (hueCycleStrength - blackAndWhiteThreshold) / colorRange;
-        fillHue = colorProgress * 360;
-        shadowHue = (fillHue + 180) % 360; // Inverse hue for shadow
-        fillSaturation = shadowSaturation = 100;
-        fillLightness = shadowLightness = 50;
-        blurAmount = 5 + strength * 25; // More blurred
+    for (let i = 0; i < spawnCount; i++) {
+      if (Math.random() < 0.22 + strength * 0.32) {
+        stream.push({
+          text: lexicon[Math.floor(Math.random() * lexicon.length)],
+          x: Math.random() * glitchCanvas.width,
+          y: -20 - Math.random() * 80,
+          size: 14 + Math.random() * 44,
+          vx: (Math.random() - 0.5) * (1.3 + model.cursorEnergy * 2.3),
+          vy: 0.9 + Math.random() * (2.5 + strength * 5.5),
+          hue: (model.hue + Math.random() * 70 - 35 + i * 8) % 360,
+          rot: (Math.random() - 0.5) * 0.22,
+          life: 0,
+          ttl: 70 + Math.random() * (130 + strength * 140)
+        });
+      }
     }
 
-    gctx.fillStyle = `hsla(${fillHue}, ${fillSaturation}%, ${fillLightness}%, ${0.8 * strength})`;
-    gctx.shadowColor = `hsla(${shadowHue}, ${shadowSaturation}%, ${shadowLightness}%, 1)`;
-    gctx.shadowBlur = blurAmount;
-    gctx.globalCompositeOperation = compositeOperation;
-    const x = Math.random() * glitchCanvas.width;
-    const y = Math.random() * glitchCanvas.height;
-    gctx.fillText(text, x, y);
-    gctx.restore();    
+    gctx.save();
+    gctx.globalCompositeOperation = 'lighter';
+
+    for (let i = stream.length - 1; i >= 0; i--) {
+      const node = stream[i];
+      node.life += 1;
+      node.x += node.vx * (0.55 + model.pulse * 0.9);
+      node.y += node.vy * (0.8 + model.modernWeight * 0.7);
+      node.rot += (Math.sin((node.life + i) * 0.04) * 0.0025);
+
+      const lifeRatio = node.life / node.ttl;
+      if (lifeRatio >= 1.0 || node.y > glitchCanvas.height + 160) {
+        stream.splice(i, 1);
+        continue;
+      }
+
+      const fadeIn = Math.min(1, lifeRatio * 4.0);
+      const fadeOut = Math.min(1, (1 - lifeRatio) * 2.5);
+      const alpha = Math.max(0, Math.min(1, fadeIn * fadeOut * (0.35 + strength * 0.95)));
+      const wobbleX = Math.sin(node.life * 0.09 + node.hue * 0.01) * (3 + model.chaos * 7);
+      const wobbleY = Math.cos(node.life * 0.07 + node.hue * 0.012) * (2 + model.chaos * 4);
+      const hue = (node.hue + node.life * (0.4 + model.modernWeight * 0.8) + model.pulse * 20) % 360;
+
+      gctx.save();
+      gctx.translate(node.x + wobbleX, node.y + wobbleY);
+      gctx.rotate(node.rot);
+      gctx.font = `700 ${Math.max(10, Math.floor(node.size * (0.85 + model.pulse * 0.22)))}px Consolas, "Courier New", monospace`;
+      gctx.textAlign = 'center';
+
+      gctx.shadowBlur = 10 + strength * 26;
+      gctx.shadowColor = `hsla(${(hue + 24) % 360}, 100%, 60%, ${Math.min(1, alpha * 1.4)})`;
+      gctx.fillStyle = `hsla(${hue.toFixed(1)}, 100%, ${Math.max(56, 66 + model.beatEnergy * 12).toFixed(1)}%, ${alpha.toFixed(3)})`;
+      gctx.fillText(node.text, 0, 0);
+
+      gctx.globalCompositeOperation = 'screen';
+      gctx.fillStyle = `hsla(${(hue + 170) % 360}, 92%, 64%, ${(alpha * 0.45).toFixed(3)})`;
+      gctx.fillText(node.text, 1 + model.modernWeight * 3.2, -1.5);
+      gctx.restore();
+    }
+
+    gctx.restore();
   };
+
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
-
 function glitchNeonGradientOverlayFactory(getStrength, isPersistent = false) {
   const numColors = 5;
   const colors = [];
@@ -2204,146 +1497,139 @@ function glitchStrobeFactory(getStrength, isPersistent = false) {
 }
 
 function glitchGeminiBombFactory(getStrength, isPersistent = false) {
-  const possibleShapes = ['rect', 'circle', 'triangle', 'star', 'cross'];
-  const possiblePatterns = ['solid', 'striped-h', 'striped-v'];
-  const numShapes = 2 + Math.floor(Math.random() * 20 * getStrength());
-  const shapes = [];
-  for (let i = 0; i < numShapes; i++) {
-    shapes.push({
-      x: glitchCanvas.width * 0.5,
-      y: glitchCanvas.height * 0.5,
-      baseSize: 5 + Math.random() * 15,
-      shapeType: possibleShapes[Math.floor(Math.random() * possibleShapes.length)],
-      pattern: possiblePatterns[Math.floor(Math.random() * possiblePatterns.length)],
-      angle: Math.random() * Math.PI * 2,
-      speed: (1 + Math.random() * 8),
-      hue: Math.random() * 360,
+  const shards = [];
+  const shardCount = 32;
+  for (let i = 0; i < shardCount; i++) {
+    shards.push({
+      seed: Math.random() * Math.PI * 2,
+      orbit: 20 + Math.random() * 120,
+      spin: 0.2 + Math.random() * 1.7,
+      drift: 0.35 + Math.random() * 1.2,
+      width: 6 + Math.random() * 24,
+      height: 3 + Math.random() * 16,
+      hueOffset: Math.random() * 90 - 45
     });
   }
+
   const renderFn = () => {
     const strength = getStrength();
     if (strength <= 0) return;
+
+    const now = customTime * 0.001;
+    const model = computeEffectsBlendModel(performance.now());
+    const centerX = glitchCanvas.width * 0.5;
+    const centerY = glitchCanvas.height * 0.5;
+    const twinSpread = 22 + model.chaos * 38 + strength * 24;
+    const corePulse = 0.65 + model.pulse * (0.5 + strength * 0.7);
+    const coreA = { x: centerX - twinSpread * (0.8 + Math.sin(now * 0.67) * 0.25), y: centerY + Math.cos(now * 0.53) * (8 + model.chaos * 10) };
+    const coreB = { x: centerX + twinSpread * (0.8 + Math.cos(now * 0.59) * 0.25), y: centerY + Math.sin(now * 0.61) * (8 + model.chaos * 10) };
+
     gctx.save();
     gctx.globalCompositeOperation = 'lighter';
-    shapes.forEach(shape => {
-      const moveDistance = shape.speed * strength * timeScale;
-      shape.x += Math.cos(shape.angle) * moveDistance;
-      shape.y += Math.sin(shape.angle) * moveDistance;
-      const currentSize = (shape.baseSize + masterBeat * 10) * strength;
-      if (!isPersistent) {
-        shape.speed *= 0.99;
-      } else {
-        if (shape.x < 0 || shape.x > glitchCanvas.width || shape.y < 0 || shape.y > glitchCanvas.height) {
-            shape.x = glitchCanvas.width * 0.5;
-            shape.y = glitchCanvas.height * 0.5;
-            shape.angle = Math.random() * Math.PI * 2;
-            shape.speed = (1 + Math.random() * 8);
-        }
-      }
 
-      gctx.fillStyle = `hsla(${shape.hue}, 100%, 70%, ${0.75 * strength})`;
-      gctx.strokeStyle = `hsla(${shape.hue}, 100%, 70%, ${0.75 * strength})`;
-      gctx.lineWidth = 1;
+    const drawCore = (core, hueShift) => {
+      const radius = 36 + strength * 90 + model.chaos * 26;
+      const grad = gctx.createRadialGradient(core.x, core.y, 2, core.x, core.y, radius);
+      const hue = (model.hue + hueShift) % 360;
+      grad.addColorStop(0, `hsla(${hue.toFixed(1)}, 100%, 78%, ${(0.5 + strength * 0.45).toFixed(3)})`);
+      grad.addColorStop(0.4, `hsla(${(hue + 40) % 360}, 98%, 60%, ${(0.26 + strength * 0.3).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      gctx.fillStyle = grad;
+      gctx.beginPath();
+      gctx.arc(core.x, core.y, radius * corePulse, 0, Math.PI * 2);
+      gctx.fill();
+    };
+
+    drawCore(coreA, -26);
+    drawCore(coreB, 32);
+
+    shards.forEach((shard, index) => {
+      const lerp = 0.5 + 0.5 * Math.sin(now * shard.spin + shard.seed);
+      const anchorX = coreA.x + (coreB.x - coreA.x) * lerp;
+      const anchorY = coreA.y + (coreB.y - coreA.y) * lerp;
+      const orbitAngle = now * (0.6 + shard.drift) + shard.seed + index * 0.17;
+      const orbitRadius = shard.orbit * (0.4 + model.modernWeight * 0.8 + strength * 0.6);
+      const x = anchorX + Math.cos(orbitAngle) * orbitRadius;
+      const y = anchorY + Math.sin(orbitAngle * 1.1) * orbitRadius * 0.7;
+      const rot = orbitAngle + Math.sin(now * 2.2 + shard.seed) * 0.25;
+      const hue = (model.hue + shard.hueOffset + index * 5.2 + now * 38) % 360;
+      const alpha = Math.min(1, 0.18 + strength * 0.6 + model.chaos * 0.16);
 
       gctx.save();
-      gctx.beginPath();
-
-      if (shape.shapeType === 'rect') {
-        gctx.rect(shape.x - currentSize / 2, shape.y - currentSize / 2, currentSize, currentSize);
-      } else if (shape.shapeType === 'circle') {
-        gctx.arc(shape.x, shape.y, currentSize / 2, 0, Math.PI * 2);
-      } else if (shape.shapeType === 'triangle') {
-        const angleOffset = Math.PI / 2;
-        gctx.moveTo(shape.x + currentSize / 2 * Math.cos(angleOffset), shape.y + currentSize / 2 * Math.sin(angleOffset));
-        gctx.lineTo(shape.x + currentSize / 2 * Math.cos(angleOffset + 2 * Math.PI / 3), shape.y + currentSize / 2 * Math.sin(angleOffset + 2 * Math.PI / 3));
-        gctx.lineTo(shape.x + currentSize / 2 * Math.cos(angleOffset + 4 * Math.PI / 3), shape.y + currentSize / 2 * Math.sin(angleOffset + 4 * Math.PI / 3));
-      } else if (shape.shapeType === 'star') {
-        const spikes = 5;
-        const outerRadius = currentSize / 2;
-        const innerRadius = outerRadius / 2.5;
-        let rot = Math.PI / 2 * 3;
-        let x = shape.x;
-        let y = shape.y;
-        let step = Math.PI / spikes;
-        gctx.moveTo(shape.x, shape.y - outerRadius);
-        for (let i = 0; i < spikes; i++) {
-            x = shape.x + Math.cos(rot) * outerRadius;
-            y = shape.y + Math.sin(rot) * outerRadius;
-            gctx.lineTo(x, y);
-            rot += step;
-            x = shape.x + Math.cos(rot) * innerRadius;
-            y = shape.y + Math.sin(rot) * innerRadius;
-            gctx.lineTo(x, y);
-            rot += step;
-        }
-        gctx.lineTo(shape.x, shape.y - outerRadius);
-      } else if (shape.shapeType === 'cross') {
-          const armWidth = currentSize / 3;
-          // These two rects will form two sub-paths.
-          gctx.rect(shape.x - armWidth / 2, shape.y - currentSize / 2, armWidth, currentSize);
-          gctx.rect(shape.x - currentSize / 2, shape.y - armWidth / 2, currentSize, armWidth);
-      }
-      gctx.closePath();
-
-      if (shape.pattern === 'solid') {
-        gctx.fill();
-      } else if (shape.pattern === 'striped-h' || shape.pattern === 'striped-v') {
-        gctx.clip(); // Clip to the path defined above
-        const isVertical = shape.pattern === 'striped-v';
-        const stripeSpacing = 4;
-        const bounds = { // Use a slightly larger bounding box to ensure stripes cover the whole shape
-            x1: shape.x - currentSize / 2 - stripeSpacing,
-            y1: shape.y - currentSize / 2 - stripeSpacing,
-            x2: shape.x + currentSize / 2 + stripeSpacing,
-            y2: shape.y + currentSize / 2 + stripeSpacing,
-        };
-        gctx.beginPath(); // Start a new path for the stripes
-        if (isVertical) {
-            for (let x = bounds.x1; x < bounds.x2; x += stripeSpacing) {
-                gctx.moveTo(x, bounds.y1);
-                gctx.lineTo(x, bounds.y2);
-            }
-        } else {
-            for (let y = bounds.y1; y < bounds.y2; y += stripeSpacing) {
-                gctx.moveTo(bounds.x1, y);
-                gctx.lineTo(bounds.x2, y);
-            }
-        }
-        gctx.stroke();
-      }
+      gctx.translate(x, y);
+      gctx.rotate(rot);
+      gctx.fillStyle = `hsla(${hue.toFixed(1)}, 98%, 66%, ${alpha.toFixed(3)})`;
+      gctx.fillRect(-shard.width * 0.5, -shard.height * 0.5, shard.width * (0.7 + corePulse), shard.height * (0.7 + model.pulse * 0.9));
       gctx.restore();
     });
-    gctx.restore();    
+
+    gctx.globalCompositeOperation = 'screen';
+    gctx.strokeStyle = `hsla(${(model.hue + 180) % 360}, 92%, 72%, ${(0.2 + strength * 0.35).toFixed(3)})`;
+    gctx.lineWidth = 1.2 + strength * 1.4;
+    for (let i = 0; i < 3; i++) {
+      const radius = (40 + i * 32) * (0.9 + model.pulse * 0.45 + strength * 0.35);
+      gctx.beginPath();
+      gctx.arc(centerX, centerY, radius, now * 0.4 + i, now * 0.4 + i + Math.PI * (1.15 + model.modernWeight * 0.4));
+      gctx.stroke();
+    }
+
+    gctx.restore();
   };
+
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
-
 function glitchTechArtistShaderFactory(getStrength, isPersistent = false) {
   const renderFn = () => {
     const strength = getStrength();
     if (strength <= 0) return;
+
     const shader = initTechArtistShader();
     if (!shader) return;
 
-    techArtistVelocity.x *= 0.92;
-    techArtistVelocity.y *= 0.92;
+    const model = computeEffectsBlendModel(performance.now());
+    techArtistVelocity.x *= 0.9 - model.chaos * 0.05;
+    techArtistVelocity.y *= 0.9 - model.chaos * 0.05;
 
-    shader.uniforms.time.value = customTime * 0.002;
+    shader.uniforms.time.value = customTime * 0.0024;
     shader.uniforms.mouse.value.set(techArtistMouse.x, techArtistMouse.y);
     shader.uniforms.velocity.value.set(techArtistVelocity.x, techArtistVelocity.y);
     shader.renderer.render(shader.scene, shader.camera);
 
+    const amp = 1 + model.chaos * 0.8 + strength * 0.5;
+    const splitX = Math.sin(customTime * 0.0017) * (1.4 + amp * 1.6);
+    const splitY = Math.cos(customTime * 0.0013) * (0.8 + amp * 1.1);
+
     gctx.save();
     gctx.globalCompositeOperation = 'screen';
-    gctx.globalAlpha = Math.min(0.75, strength * 0.75);
+    gctx.globalAlpha = Math.min(0.86, 0.42 + strength * 0.4 + model.modernWeight * 0.1);
     gctx.drawImage(shader.canvas, 0, 0, glitchCanvas.width, glitchCanvas.height);
+
+    gctx.globalAlpha = Math.min(0.4, 0.16 + strength * 0.22);
+    gctx.drawImage(shader.canvas, splitX, splitY, glitchCanvas.width, glitchCanvas.height);
+    gctx.drawImage(shader.canvas, -splitX * 0.6, -splitY * 0.4, glitchCanvas.width, glitchCanvas.height);
+
+    gctx.globalCompositeOperation = 'overlay';
+    gctx.globalAlpha = Math.min(0.22, 0.08 + strength * 0.14 + model.beatEnergy * 0.08);
+    const grad = gctx.createLinearGradient(0, 0, glitchCanvas.width, glitchCanvas.height);
+    grad.addColorStop(0, `hsla(${(model.hue + 12) % 360}, 95%, 60%, 0.9)`);
+    grad.addColorStop(0.5, `hsla(${(model.hue + 148) % 360}, 88%, 58%, 0.7)`);
+    grad.addColorStop(1, `hsla(${(model.hue + 272) % 360}, 92%, 64%, 0.9)`);
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, glitchCanvas.width, glitchCanvas.height);
+
+    gctx.globalCompositeOperation = 'soft-light';
+    gctx.globalAlpha = Math.min(0.18, 0.06 + strength * 0.1);
+    const scanStep = Math.max(2, Math.floor(7 - strength * 4));
+    for (let y = 0; y < glitchCanvas.height; y += scanStep) {
+      gctx.fillStyle = `rgba(255,255,255,${(0.02 + Math.sin((customTime * 0.003) + y * 0.06) * 0.01).toFixed(4)})`;
+      gctx.fillRect(0, y, glitchCanvas.width, 1);
+    }
+
     gctx.restore();
   };
+
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
-
-
-
 const timedEffectsDefs = [
   { name: 'Neon Grad', factory: glitchNeonGradientOverlayFactory, defaultAlpha: 0.5 },
   { name: 'Scanlines', factory: glitchScanlinesFactory, defaultAlpha: 0.4 },
@@ -3078,49 +2364,72 @@ function refreshEffectsLoop() {
     lastRefreshEffectsTime = now;
 
     if (isContinuallyRandomizing) {
+      sanitizeContinualRandomizationState(now);
+      const model = computeEffectsBlendModel(now);
+      const rate = 1.9 + continualRandomizationSpeed * 5.2 + model.chaos * 1.5 + model.beatEnergy * 1.0;
       let cacheChanged = false;
-      const step = continualRandomizationSpeed * deltaSeconds;
+      let motionDetected = false;
 
       if (!sliderLocks.global && randomTargetAlphas.global !== undefined) {
-        const difference = randomTargetAlphas.global - masterOpacity;
-        if (Math.abs(difference) <= step) {
-          randomTargetAlphas.global = Math.random();
-        } else {
-          masterOpacity = clamp01(masterOpacity + Math.sign(difference) * step);
+        const globalResult = interpolateValue(masterOpacity, randomTargetAlphas.global, deltaSeconds, rate, 0.0002);
+        if (globalResult.changed) {
+          masterOpacity = globalResult.value;
           globalSlider.value = masterOpacity.toFixed(3);
           cacheChanged = true;
+          motionDetected = true;
           markContinualRandomizationMotion(now);
         }
       }
 
       Object.keys(effectAlphas).forEach(name => {
-        if (!sliderLocks[name]) {
-          effectAlphas[name] = Number.isFinite(effectAlphas[name]) ? effectAlphas[name] : 0;
-          if (!Number.isFinite(randomTargetAlphas[name])) {
-            randomTargetAlphas[name] = Math.random();
-          }
-          const difference = randomTargetAlphas[name] - effectAlphas[name];
-          if (Math.abs(difference) <= step) {
-            randomTargetAlphas[name] = Math.random();
-          } else {
-            effectAlphas[name] = clamp01(effectAlphas[name] + Math.sign(difference) * step);
-            if (sliderElements[name]) sliderElements[name].value = effectAlphas[name].toFixed(3);
-            cacheChanged = true;
-            markContinualRandomizationMotion(now);
-          }
+        if (sliderLocks[name]) return;
+
+        effectAlphas[name] = Number.isFinite(effectAlphas[name]) ? effectAlphas[name] : 0;
+        if (!Number.isFinite(randomTargetAlphas[name])) {
+          randomTargetAlphas[name] = Math.random();
+        }
+
+        const result = interpolateValue(effectAlphas[name], randomTargetAlphas[name], deltaSeconds, rate, 0.0002);
+        if (result.changed) {
+          effectAlphas[name] = result.value;
+          if (sliderElements[name]) sliderElements[name].value = effectAlphas[name].toFixed(3);
+          cacheChanged = true;
+          motionDetected = true;
+          markContinualRandomizationMotion(now);
         }
       });
 
       if (ghostProtocolSlider) {
-        const difference = ghostProtocolRandomTarget - ghostProtocolLevel;
-        if (Math.abs(difference) <= step) {
-          ghostProtocolRandomTarget = Math.random();
-        } else {
-          ghostProtocolLevel = clamp01(ghostProtocolLevel + Math.sign(difference) * step);
+        const ghostResult = interpolateValue(ghostProtocolLevel, ghostProtocolRandomTarget, deltaSeconds, rate * 0.9, 0.0002);
+        if (ghostResult.changed) {
+          ghostProtocolLevel = ghostResult.value;
           ghostProtocolSlider.value = ghostProtocolLevel.toFixed(3);
           updateGhostProtocolUi();
+          motionDetected = true;
           markContinualRandomizationMotion(now);
         }
+      }
+
+      const visibilityResult = interpolateValue(youtubeIframeVisibility, youtubeIframeVisibilityTarget, deltaSeconds, rate * 0.72, 0.0002);
+      if (visibilityResult.changed) {
+        youtubeIframeVisibility = visibilityResult.value;
+        motionDetected = true;
+        markContinualRandomizationMotion(now);
+      }
+
+      const shouldRetarget = hasContinualRandomizationSettled() || (now - continualRandomizationWatchdog.lastRetargetTime > 2100);
+      if (shouldRetarget) {
+        retargetContinualRandomization(now);
+      }
+
+      if (motionDetected) {
+        continualRandomizationWatchdog.noMotionFrameCount = 0;
+      } else {
+        continualRandomizationWatchdog.noMotionFrameCount += 1;
+      }
+
+      if (continualRandomizationWatchdog.noMotionFrameCount > 22 || now - continualRandomizationWatchdog.lastMotionTime > 1400) {
+        safeguardContinualRandomization(now);
       }
 
       if (cacheChanged) updateContinuousEffectsCache();
@@ -3145,7 +2454,6 @@ function refreshEffectsLoop() {
 
   requestAnimationFrame(refreshEffectsLoop);
 }
-
 let isAutoGlitching = false;
 function persistentAutoGlitchLoop() {
   activeEffects = []; // Always clear effects for a clean state
