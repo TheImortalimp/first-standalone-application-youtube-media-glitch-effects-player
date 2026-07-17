@@ -549,6 +549,7 @@ const domRenderCache = {
 let lastRenderDrawTime = 0;
 let lastEffectsDrawTime = 0;
 let lastOverlayDrawTime = 0;
+let smoothedEffectsDeltaMs = performanceProfile.lowPower ? 26 : 16.7;
 const continualRandomizationWatchdog = {
   lastMotionTime: performance.now(),
   lastRetargetTime: performance.now(),
@@ -1122,7 +1123,10 @@ function computeEffectsBlendModel(time = performance.now()) {
   const pulseB = (Math.cos(phase * 0.73 + 1.2) + 1) * 0.5;
   const pulse = clamp01(0.58 * pulseA + 0.42 * pulseB);
 
-  const legacyWeight = clamp01(0.56 - stackDensity * 0.24 - velocityMag * 0.14 + (1 - hue) * 0.16);
+  const effectiveDeltaMs = Math.max(8, Math.min(80, smoothedEffectsDeltaMs || (performanceProfile.lowPower ? 26 : 16.7)));
+  const framePressure = clamp01((effectiveDeltaMs - 16.7) / 24);
+  const legacyBias = performanceProfile.lowPower ? 0.20 : 0.08;
+  const legacyWeight = clamp01(0.52 - stackDensity * 0.24 - velocityMag * 0.12 + (1 - hue) * 0.14 + legacyBias + framePressure * 0.20);
   const modernWeight = 1 - legacyWeight;
 
   const baseHue = (time * 0.0185) % 360;
@@ -1140,7 +1144,10 @@ function computeEffectsBlendModel(time = performance.now()) {
 
   const blend = (a, b) => a * legacyWeight + b * modernWeight;
 
-  const chaos = Math.min(1.7, stackDensity * 0.72 + modernWeight * 0.48 + beatEnergy * 0.34 + cursorEnergy * 0.18 + pulse * 0.22);
+  const rawChaos = stackDensity * 0.72 + modernWeight * 0.48 + beatEnergy * 0.34 + cursorEnergy * 0.18 + pulse * 0.22;
+  const qualityScale = clamp01(1 - framePressure * 0.72 - (performanceProfile.lowPower ? 0.12 : 0));
+  const chaos = Math.min(1.55, rawChaos * (0.74 + qualityScale * 0.32));
+  const colorBoost = 1 + modernWeight * 0.24 + (1 - framePressure) * 0.20 + beatEnergy * 0.10;
 
   return {
     legacyWeight,
@@ -1151,6 +1158,9 @@ function computeEffectsBlendModel(time = performance.now()) {
     beatEnergy,
     pulse,
     phase,
+    framePressure,
+    qualityScale,
+    colorBoost,
     hue: blend(legacyHue, modernHue),
     largeFrequency: blend(legacyLarge, modernLarge),
     smallFrequency: blend(legacySmall, modernSmall),
@@ -1187,12 +1197,13 @@ function getExtrapolatedEffectStrength(effectName, fallbackStrength) {
   const temporal = 0.5 + 0.5 * Math.sin(model.phase * (1.05 + model.modernWeight * 0.55));
   const curvedBase = Math.pow(base, 0.82 + model.legacyWeight * 0.14);
   const baseLift = curvedBase * (0.68 + model.modernWeight * 0.42 + model.stackDensity * 0.26);
+  const motionDamping = 0.78 + model.qualityScale * 0.22;
 
   const extrapolated = baseLift
     + model.legacyWeight * profile.legacy
     + model.chaos * profile.chaos
     + model.beatEnergy * profile.beat
-    + temporal * profile.motion;
+    + temporal * profile.motion * motionDamping;
 
   return clamp01(extrapolated);
 }
@@ -1276,7 +1287,12 @@ function glitchFontBurnFactory(getStrength, isPersistent = false) {
     if (strength <= 0) return;
 
     const model = computeEffectsBlendModel(performance.now());
-    const spawnCount = Math.min(9, Math.max(1, Math.floor(strength * 8 + model.chaos * 2)));
+    const quality = Math.max(0.35, model.qualityScale);
+    const spawnCount = Math.min(7, Math.max(1, Math.floor((strength * 6 + model.chaos * 1.8) * (0.72 + quality * 0.5))));
+    const maxStream = Math.floor(34 + quality * 44 + strength * 20);
+    if (stream.length > maxStream) {
+      stream.splice(0, stream.length - maxStream);
+    }
 
     for (let i = 0; i < spawnCount; i++) {
       if (Math.random() < 0.22 + strength * 0.32) {
@@ -1324,14 +1340,16 @@ function glitchFontBurnFactory(getStrength, isPersistent = false) {
       gctx.font = `700 ${Math.max(10, Math.floor(node.size * (0.85 + model.pulse * 0.22)))}px Consolas, "Courier New", monospace`;
       gctx.textAlign = 'center';
 
-      gctx.shadowBlur = 10 + strength * 26;
-      gctx.shadowColor = `hsla(${(hue + 24) % 360}, 100%, 60%, ${Math.min(1, alpha * 1.4)})`;
-      gctx.fillStyle = `hsla(${hue.toFixed(1)}, 100%, ${Math.max(56, 66 + model.beatEnergy * 12).toFixed(1)}%, ${alpha.toFixed(3)})`;
+      gctx.shadowBlur = 8 + strength * 18 * (0.7 + quality * 0.4);
+      gctx.shadowColor = `hsla(${(hue + 24) % 360}, 100%, 62%, ${Math.min(1, alpha * 1.35)})`;
+      gctx.fillStyle = `hsla(${hue.toFixed(1)}, 100%, ${Math.max(56, 66 + model.beatEnergy * 12 + model.colorBoost * 4).toFixed(1)}%, ${alpha.toFixed(3)})`;
       gctx.fillText(node.text, 0, 0);
 
-      gctx.globalCompositeOperation = 'screen';
-      gctx.fillStyle = `hsla(${(hue + 170) % 360}, 92%, 64%, ${(alpha * 0.45).toFixed(3)})`;
-      gctx.fillText(node.text, 1 + model.modernWeight * 3.2, -1.5);
+      if (quality > 0.5 || ((node.life + i) % 2 === 0)) {
+        gctx.globalCompositeOperation = 'screen';
+        gctx.fillStyle = `hsla(${(hue + 170) % 360}, 96%, ${Math.min(78, 64 + model.colorBoost * 6).toFixed(1)}%, ${(alpha * 0.45).toFixed(3)})`;
+        gctx.fillText(node.text, 1 + model.modernWeight * 3.2, -1.5);
+      }
       gctx.restore();
     }
 
@@ -1517,6 +1535,7 @@ function glitchGeminiBombFactory(getStrength, isPersistent = false) {
 
     const now = customTime * 0.001;
     const model = computeEffectsBlendModel(performance.now());
+    const quality = Math.max(0.35, model.qualityScale);
     const centerX = glitchCanvas.width * 0.5;
     const centerY = glitchCanvas.height * 0.5;
     const twinSpread = 22 + model.chaos * 38 + strength * 24;
@@ -1543,7 +1562,9 @@ function glitchGeminiBombFactory(getStrength, isPersistent = false) {
     drawCore(coreA, -26);
     drawCore(coreB, 32);
 
-    shards.forEach((shard, index) => {
+    const shardStride = quality < 0.55 ? 2 : 1;
+    for (let index = 0; index < shards.length; index += shardStride) {
+      const shard = shards[index];
       const lerp = 0.5 + 0.5 * Math.sin(now * shard.spin + shard.seed);
       const anchorX = coreA.x + (coreB.x - coreA.x) * lerp;
       const anchorY = coreA.y + (coreB.y - coreA.y) * lerp;
@@ -1558,15 +1579,16 @@ function glitchGeminiBombFactory(getStrength, isPersistent = false) {
       gctx.save();
       gctx.translate(x, y);
       gctx.rotate(rot);
-      gctx.fillStyle = `hsla(${hue.toFixed(1)}, 98%, 66%, ${alpha.toFixed(3)})`;
+      gctx.fillStyle = `hsla(${hue.toFixed(1)}, 100%, ${Math.min(76, 66 + model.colorBoost * 5).toFixed(1)}%, ${alpha.toFixed(3)})`;
       gctx.fillRect(-shard.width * 0.5, -shard.height * 0.5, shard.width * (0.7 + corePulse), shard.height * (0.7 + model.pulse * 0.9));
       gctx.restore();
-    });
+    }
 
     gctx.globalCompositeOperation = 'screen';
     gctx.strokeStyle = `hsla(${(model.hue + 180) % 360}, 92%, 72%, ${(0.2 + strength * 0.35).toFixed(3)})`;
     gctx.lineWidth = 1.2 + strength * 1.4;
-    for (let i = 0; i < 3; i++) {
+    const arcCount = quality < 0.5 ? 2 : 3;
+    for (let i = 0; i < arcCount; i++) {
       const radius = (40 + i * 32) * (0.9 + model.pulse * 0.45 + strength * 0.35);
       gctx.beginPath();
       gctx.arc(centerX, centerY, radius, now * 0.4 + i, now * 0.4 + i + Math.PI * (1.15 + model.modernWeight * 0.4));
@@ -1587,6 +1609,7 @@ function glitchTechArtistShaderFactory(getStrength, isPersistent = false) {
     if (!shader) return;
 
     const model = computeEffectsBlendModel(performance.now());
+    const quality = Math.max(0.35, model.qualityScale);
     techArtistVelocity.x *= 0.9 - model.chaos * 0.05;
     techArtistVelocity.y *= 0.9 - model.chaos * 0.05;
 
@@ -1604,22 +1627,24 @@ function glitchTechArtistShaderFactory(getStrength, isPersistent = false) {
     gctx.globalAlpha = Math.min(0.86, 0.42 + strength * 0.4 + model.modernWeight * 0.1);
     gctx.drawImage(shader.canvas, 0, 0, glitchCanvas.width, glitchCanvas.height);
 
-    gctx.globalAlpha = Math.min(0.4, 0.16 + strength * 0.22);
-    gctx.drawImage(shader.canvas, splitX, splitY, glitchCanvas.width, glitchCanvas.height);
-    gctx.drawImage(shader.canvas, -splitX * 0.6, -splitY * 0.4, glitchCanvas.width, glitchCanvas.height);
+    if (quality > 0.52 || (Math.floor(customTime * 0.01) % 2 === 0)) {
+      gctx.globalAlpha = Math.min(0.4, 0.14 + strength * 0.20);
+      gctx.drawImage(shader.canvas, splitX, splitY, glitchCanvas.width, glitchCanvas.height);
+      gctx.drawImage(shader.canvas, -splitX * 0.6, -splitY * 0.4, glitchCanvas.width, glitchCanvas.height);
+    }
 
     gctx.globalCompositeOperation = 'overlay';
     gctx.globalAlpha = Math.min(0.22, 0.08 + strength * 0.14 + model.beatEnergy * 0.08);
     const grad = gctx.createLinearGradient(0, 0, glitchCanvas.width, glitchCanvas.height);
-    grad.addColorStop(0, `hsla(${(model.hue + 12) % 360}, 95%, 60%, 0.9)`);
-    grad.addColorStop(0.5, `hsla(${(model.hue + 148) % 360}, 88%, 58%, 0.7)`);
-    grad.addColorStop(1, `hsla(${(model.hue + 272) % 360}, 92%, 64%, 0.9)`);
+    grad.addColorStop(0, `hsla(${(model.hue + 12) % 360}, 100%, ${Math.min(72, 60 + model.colorBoost * 5).toFixed(1)}%, 0.9)`);
+    grad.addColorStop(0.5, `hsla(${(model.hue + 148) % 360}, 96%, ${Math.min(70, 58 + model.colorBoost * 5).toFixed(1)}%, 0.7)`);
+    grad.addColorStop(1, `hsla(${(model.hue + 272) % 360}, 100%, ${Math.min(76, 64 + model.colorBoost * 5).toFixed(1)}%, 0.9)`);
     gctx.fillStyle = grad;
     gctx.fillRect(0, 0, glitchCanvas.width, glitchCanvas.height);
 
     gctx.globalCompositeOperation = 'soft-light';
     gctx.globalAlpha = Math.min(0.18, 0.06 + strength * 0.1);
-    const scanStep = Math.max(2, Math.floor(7 - strength * 4));
+    const scanStep = Math.max(2, Math.floor((7 - strength * 4) + (1 - quality) * 2));
     for (let y = 0; y < glitchCanvas.height; y += scanStep) {
       gctx.fillStyle = `rgba(255,255,255,${(0.02 + Math.sin((customTime * 0.003) + y * 0.06) * 0.01).toFixed(4)})`;
       gctx.fillRect(0, y, glitchCanvas.width, 1);
@@ -2360,18 +2385,23 @@ function refreshEffectsLoop() {
 
   try {
     lastEffectsDrawTime = now;
-    const deltaSeconds = Math.max(0, (now - lastRefreshEffectsTime) * 0.001);
+    const rawDeltaMs = Math.max(0, now - lastRefreshEffectsTime);
+    smoothedEffectsDeltaMs = smoothedEffectsDeltaMs * 0.82 + rawDeltaMs * 0.18;
+    const deltaSeconds = Math.max(0, Math.min(0.066, smoothedEffectsDeltaMs * 0.001));
     lastRefreshEffectsTime = now;
 
     if (isContinuallyRandomizing) {
       sanitizeContinualRandomizationState(now);
       const model = computeEffectsBlendModel(now);
-      const rate = 1.9 + continualRandomizationSpeed * 5.2 + model.chaos * 1.5 + model.beatEnergy * 1.0;
+      const frameLoad = clamp01((smoothedEffectsDeltaMs - 16.7) / 20);
+      const rateBase = 1.9 + continualRandomizationSpeed * 5.2 + model.chaos * 1.5 + model.beatEnergy * 1.0;
+      const rate = rateBase * (1 - frameLoad * 0.35);
+      const interpThreshold = performanceProfile.lowPower ? 0.00045 : 0.00025;
       let cacheChanged = false;
       let motionDetected = false;
 
       if (!sliderLocks.global && randomTargetAlphas.global !== undefined) {
-        const globalResult = interpolateValue(masterOpacity, randomTargetAlphas.global, deltaSeconds, rate, 0.0002);
+        const globalResult = interpolateValue(masterOpacity, randomTargetAlphas.global, deltaSeconds, rate, interpThreshold);
         if (globalResult.changed) {
           masterOpacity = globalResult.value;
           globalSlider.value = masterOpacity.toFixed(3);
@@ -2389,7 +2419,7 @@ function refreshEffectsLoop() {
           randomTargetAlphas[name] = Math.random();
         }
 
-        const result = interpolateValue(effectAlphas[name], randomTargetAlphas[name], deltaSeconds, rate, 0.0002);
+        const result = interpolateValue(effectAlphas[name], randomTargetAlphas[name], deltaSeconds, rate, interpThreshold);
         if (result.changed) {
           effectAlphas[name] = result.value;
           if (sliderElements[name]) sliderElements[name].value = effectAlphas[name].toFixed(3);
@@ -2400,7 +2430,7 @@ function refreshEffectsLoop() {
       });
 
       if (ghostProtocolSlider) {
-        const ghostResult = interpolateValue(ghostProtocolLevel, ghostProtocolRandomTarget, deltaSeconds, rate * 0.9, 0.0002);
+        const ghostResult = interpolateValue(ghostProtocolLevel, ghostProtocolRandomTarget, deltaSeconds, rate * 0.9, interpThreshold);
         if (ghostResult.changed) {
           ghostProtocolLevel = ghostResult.value;
           ghostProtocolSlider.value = ghostProtocolLevel.toFixed(3);
@@ -2410,7 +2440,7 @@ function refreshEffectsLoop() {
         }
       }
 
-      const visibilityResult = interpolateValue(youtubeIframeVisibility, youtubeIframeVisibilityTarget, deltaSeconds, rate * 0.72, 0.0002);
+      const visibilityResult = interpolateValue(youtubeIframeVisibility, youtubeIframeVisibilityTarget, deltaSeconds, rate * 0.72, interpThreshold);
       if (visibilityResult.changed) {
         youtubeIframeVisibility = visibilityResult.value;
         motionDetected = true;
