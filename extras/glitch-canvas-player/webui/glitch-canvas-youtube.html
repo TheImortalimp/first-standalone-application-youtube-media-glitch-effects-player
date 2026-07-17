@@ -549,6 +549,26 @@ const domRenderCache = {
 let lastRenderDrawTime = 0;
 let lastEffectsDrawTime = 0;
 let lastOverlayDrawTime = 0;
+const warpPaletteState = {
+  overlay: {
+    nextShiftAt: 0,
+    angle: 130,
+    colorA: 'hsla(198, 100%, 64%, 0.36)',
+    colorB: 'hsla(292, 94%, 60%, 0.28)',
+    colorC: 'hsla(34, 100%, 58%, 0.24)',
+    radialA: 'hsla(198, 100%, 62%, 0.34)',
+    radialB: 'hsla(292, 96%, 58%, 0.30)',
+    radialC: 'hsla(34, 100%, 56%, 0.24)'
+  },
+  curve: {
+    nextShiftAt: 0,
+    angle: 0,
+    stopA: 'rgba(12, 36, 94, 1)',
+    stopB: 'rgba(110, 255, 236, 1)',
+    stopC: 'rgba(84, 8, 142, 1)',
+    wash: 'hsla(188, 92%, 54%, 0.56)'
+  }
+};
 const continualRandomizationWatchdog = {
   lastMotionTime: performance.now(),
   lastRetargetTime: performance.now(),
@@ -585,6 +605,51 @@ function markContinualRandomizationMotion(now = performance.now()) {
 
 function ensureFiniteUnitInterval(value, fallback) {
   return Number.isFinite(value) ? clamp01(value) : fallback;
+}
+
+function normalizeHue(value) {
+  const hue = value % 360;
+  return hue < 0 ? hue + 360 : hue;
+}
+
+function randomInRange(min, max) {
+  return min + Math.random() * (max - min);
+}
+
+function formatHsla(h, s, l, a) {
+  return `hsla(${normalizeHue(h).toFixed(1)}, ${s.toFixed(1)}%, ${l.toFixed(1)}%, ${a.toFixed(3)})`;
+}
+
+function refreshWarpPaletteState(now, hueAnchor = 180) {
+  const overlay = warpPaletteState.overlay;
+  const curve = warpPaletteState.curve;
+  const anchor = normalizeHue(hueAnchor);
+
+  if (now >= overlay.nextShiftAt) {
+    const hueA = normalizeHue(anchor + randomInRange(-42, 42));
+    const hueB = normalizeHue(hueA + randomInRange(62, 138));
+    const hueC = normalizeHue(hueB + randomInRange(88, 164));
+    overlay.angle = randomInRange(35, 325);
+    overlay.colorA = formatHsla(hueA, randomInRange(82, 100), randomInRange(52, 66), randomInRange(0.2, 0.38));
+    overlay.colorB = formatHsla(hueB, randomInRange(76, 98), randomInRange(48, 64), randomInRange(0.18, 0.34));
+    overlay.colorC = formatHsla(hueC, randomInRange(84, 100), randomInRange(48, 62), randomInRange(0.14, 0.3));
+    overlay.radialA = formatHsla(hueA + randomInRange(-16, 16), randomInRange(88, 100), randomInRange(52, 66), randomInRange(0.24, 0.4));
+    overlay.radialB = formatHsla(hueB + randomInRange(-16, 16), randomInRange(82, 100), randomInRange(48, 64), randomInRange(0.2, 0.34));
+    overlay.radialC = formatHsla(hueC + randomInRange(-16, 16), randomInRange(80, 100), randomInRange(46, 62), randomInRange(0.16, 0.28));
+    overlay.nextShiftAt = now + randomInRange(4200, 9800);
+  }
+
+  if (now >= curve.nextShiftAt) {
+    const cHueA = normalizeHue(anchor + randomInRange(-58, 58));
+    const cHueB = normalizeHue(cHueA + randomInRange(78, 162));
+    const cHueC = normalizeHue(cHueB + randomInRange(88, 176));
+    curve.angle = randomInRange(0, 360);
+    curve.stopA = formatHsla(cHueA, randomInRange(68, 98), randomInRange(12, 28), 1);
+    curve.stopB = formatHsla(cHueB, randomInRange(84, 100), randomInRange(52, 70), 1);
+    curve.stopC = formatHsla(cHueC, randomInRange(70, 96), randomInRange(18, 38), 1);
+    curve.wash = formatHsla(cHueB + randomInRange(-24, 24), randomInRange(80, 100), randomInRange(44, 62), randomInRange(0.42, 0.64));
+    curve.nextShiftAt = now + randomInRange(3600, 9200);
+  }
 }
 
 function hasContinualRandomizationSettled() {
@@ -1097,19 +1162,23 @@ function createPersistentEffect(fn) {
 }
 
 function glitchASCIIArtOverlayFactory(getStrength, isPersistent = false) {
-  const latin = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;\\:\'"<>,./?`~ ';
-  const cyrillic = 'ÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐ Ð¡Ð¢Ð£Ð¤Ð¥Ð¦Ð§Ð¨Ð©ÐªÐ«Ð¬Ð­Ð®Ð¯Ð°Ð±Ð²Ð³Ð´ÐµÑÐ¶Ð·Ð¸Ð¹ÐºÐ»Ð¼Ð½Ð¾Ð¿ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑ';
-  const greek = 'ÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎ Î¡Î£Î¤Î¥Î¦Î§Î¨Î©Î±Î²Î³Î´ÎµÎ¶Î·Î¸Î¹ÎºÎ»Î¼Î½Î¾Î¿ÏÏÏÏÏÏÏÏÏ';
-  const katakana = 'ã¢ã¤ã¦ã¨ãªã«ã­ã¯ã±ã³ãµã·ã¹ã»ã½ã¿ããããããããããããããããã ã¡ã¢ã¤ã¦ã¨ã©ãªã«ã¬ã­ã¯ã²ã³';
-  const hebrew = '×××××××××××××××× ××¡×¢×¤×£×¦×¥×§×¨×©×ª';
-  const arabic = 'Ø¡Ø¢Ø£Ø¤Ø¥Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙØ£Ø¨ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙ';
-  const devanagari = 'à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤ à¤¡à¤¢à¤£à¤¤à¤¥à¤¦à¤§à¤¨à¤ªà¤«à¤¬à¤­à¤®à¤¯à¤°à¤²à¤µà¤¶à¤·à¤¸à¤¹';
-  const thai = 'à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸ à¸¡à¸¢à¸£à¸¥à¸§à¸¨à¸©à¸ªà¸«à¸¬à¸­à¸®';
-  const hangul = 'ã±ã´ã·ã¹ãããããããããããããããããã ã¡ã£';
-  const hanzi = 'çä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººéä¸­å¤§çºä¸ååæä»¥è¦ä»æä¾ç¨åçå°ä½å°æ¼åºå°±å';
-  const symbols = 'ââââââââââââ¤â¬â´â¼âââââââââââââââââ â¡â¢â£â¤â¥â¦â§â¨â©âªâ«â¬';
-  const superscript = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{};:,./?~ÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐÐ Ð¡Ð¢Ð£Ð¤Ð¥Ð¦Ð§Ð¨Ð©ÐªÐ«Ð¬Ð­Ð®Ð¯Ð°Ð±Ð²Ð³Ð´ÐµÑÐ¶Ð·Ð¸Ð¹ÐºÐ»Ð¼Ð½Ð¾Ð¿ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎÎ Î¡Î£Î¤Î¥Î¦Î§Î¨Î©Î±Î²Î³Î´ÎµÎ¶Î·Î¸Î¹ÎºÎ»Î¼Î½Î¾Î¿ÏÏÏÏÏÏÏÏÏã¢ã¤ã¦ã¨ãªã«ã­ã¯ã±ã³ãµã·ã¹ã»ã½ã¿ããããããããããããããããã ã¡ã¢ã¤ã¦ã¨ã©ãªã«ã¬ã­ã¯ã²ã³Ø§Ø¥Ø¡Ø¢Ø¤Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙ×××××××××××××××× ××¡×¢×¤×£×¦×¥×§×¨×©×ªØ£Ø¨ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙØ¡Ø¢Ø£Ø¤Ø¥Ø¦Ø§Ø¨Ø©ØªØ«Ø¬Ø­Ø®Ø¯Ø°Ø±Ø²Ø³Ø´ØµØ¶Ø·Ø¸Ø¹ØºÙÙÙÙÙÙÙÙÙÙÙà¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤à¤ à¤¡à¤¢à¤£à¤¤à¤¥à¤¦à¤§à¤¨à¤ªà¤«à¤¬à¤­à¤®à¤¯à¤°à¤²à¤µà¤¶à¤·à¤¸à¤¹à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸à¸ à¸¡à¸¢à¸£à¸¥à¸§à¸¨à¸©à¸ªà¸«à¸¬à¸­à¸®ã±ã´ã·ã¹ãããããããããããããããããã ã¡ã£çä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººè¿ä¸­å¤§ä¸ºä¸ä¸ªå½æä»¥è¦ä»æ¶æ¥ç¨ä»¬çå°ä½å°äºåºå°±åçä¸æ¯å¨ä¸äºæåäººéä¸­å¤§çºä¸ååæä»¥è¦ä»æä¾ç¨åçå°ä½å°æ¼åºå°±åââââââââââââ¤â¬â´â¼âââââââââââââââââ â¡â¢â£â¤â¥â¦â§â¨â©âªâ«â¬!#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~ÃÃ¼Ã©Ã¢Ã¤Ã Ã¥Ã§ÃªÃ«Ã¨Ã¯Ã®Ã¬ÃÃÃÃ¦ÃÃ´Ã¶Ã²Ã»Ã¹Ã¿ÃÃÃ¸Â£ÃÃÆÃ¡Ã­Ã³ÃºÃ±ÃÂªÂºÂ¿Â®Â¬Â½Â¼Â¡Â«Â»âââââ¤ÃÃÃÂ©â£âââÂ¢Â¥âââ´â¬âââ¼Ã£Ãâââ©â¦â ââ¬Â¤Ã°ÃÃÃÃÄ±ÃÃÃââââÂ¦ÃâÃÃÃÃÃµÃÂµÃ¾ÃÃÃÃÃ½ÃÂ¯Â´â¡Â±âÂ¾Â¶Â§Ã·Â¸Â°Â¨Â·Â¹Â³Â²â Ã±Ã@Â¿?Â¡:!/Ã¡Ã©Ã­Ã³ÃºÃÃÃÃÃÃ¤Ã«Ã¯Ã¶Ã¼ÃÃÃÃÃÂ½Â¼Â¾Â¹Â³Â²ÆÂ±ÃÃ·$Â£Â¥Â¢Â¤Â®Â©ÂªÂºÂ°\'()[]{}Â«Â» â¢Ì«Í¡â¢ÊÌ«Í¡Êâ¢ÍÍ¡â¢Ê-Ì«Í¡-Êâ¢Ì«Í¡â¢ÊÌ«Í¡Ê-Ì«Í¡-ÊâÂ´â¡â¿`âsâ¥â â¦â£âªâ«â¼âºâââ¼Â¶Â§â¬â¨âââââââ²â¼0Â°Â¡Â¿Ã·ââ â¤â¥Â±ââââ«ââââ¥â®â¯ââ¡âªâ¢â£âââââââ¢â£â¤âââ â¡â¥âââ¢â£â¤â¥â¦â§ââââââââââ´â·â¸â¨â»ââââââââââââââââââââââ¢â£â¤â¥â¦â§â¨â©âªâ«â¬â­â®â¯â¸â¹âºâ»âºâ»âºâºâ¼â½â¾â â¡â¢â£â¤â¥â¦â§âªâ«â¬â­â®â¯ââââââââââââââââââââââââââââââââ â¡â¥â¦â§â¨â©âªâ«â¬â­â®â¯â¸âââââââââââââââââ â¡â²â³â¶â·â¼â½âââââââ¦âââââ¼â½â¾â â¡â¢â£â¤â¥â¦â§âªâ«â¬â­â®â¯ââââââââââââââââââââââââââââââââ â¡â¥â¦â§â¨â©âªâ«â¬â­â®â¯â¸â°â±âðâð°âð©ð¹ðáÊáµâ¸á·ââ£âââ®êá²ãª!Â¡áâ·á­â¸ Ì£ âââ´ Ì/||â¨';
-  const chars = (latin + cyrillic + greek + katakana + hebrew + arabic + devanagari + thai + hangul + hanzi + symbols + superscript).split('');
+  const asciiBlocks = [
+    " .,:;i1tfLCG08@#",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "abcdefghijklmnopqrstuvwxyz",
+    "0123456789",
+    "!@#$%^&*()-_=+[]{}|;:,.<>/?\\'\""
+  ];
+  const chars = asciiBlocks.join('').split('');
+  const highDensityRamp = '@#MW$9876543210?!abc;:+=-,._ ';
+
+  const pickGlyph = (strength) => {
+    if (Math.random() < Math.min(0.75, 0.25 + strength * 0.55)) {
+      return highDensityRamp[Math.floor(Math.random() * highDensityRamp.length)];
+    }
+    return chars[Math.floor(Math.random() * chars.length)];
+  };
+
   const renderFn = () => {
     const strength = getStrength();
     const spacing = 10 + (1 - strength) * 20;
@@ -1121,8 +1190,7 @@ function glitchASCIIArtOverlayFactory(getStrength, isPersistent = false) {
     for (let y = 0; y < glitchCanvas.height; y += spacing) {
       for (let x = 0; x < glitchCanvas.width; x += spacing) {
         if (Math.random() < 0.5) {
-            const char = chars[Math.floor(Math.random() * chars.length)];
-            gctx.fillText(char, x, y);
+          gctx.fillText(pickGlyph(strength), x, y);
         }
       }
     }
@@ -1130,7 +1198,6 @@ function glitchASCIIArtOverlayFactory(getStrength, isPersistent = false) {
   };
   return isPersistent ? renderFn : createTimedEffect(renderFn);
 }
-
 function glitchFontBurnFactory(getStrength, isPersistent = false) {
   const phrases = ["GL1TCH", "BURN", "DATA", "CORRUPT", "X///Z", "SIGNAL",
                 "NEON", "CYBER", "PUNK", "GL1TCHPUNK", "404", "SYSFAIL",
@@ -2539,6 +2606,7 @@ function renderGhostProtocol(now) {
   ghostFxCtx.globalAlpha = 1;
   // Pre-pass: hue cycle + saturation + contrast boost to create a distinct ghost palette.
   const hueDeg = (Math.sin(t * 0.8) * modeProfile.hueA + Math.cos(t * 0.33) * modeProfile.hueB + 190);
+  refreshWarpPaletteState(now, hueDeg);
   const crtGray = modeProfile.crt ? (0.55 + baseStrength * 0.35) : (0.25 + baseStrength * 0.45);
   ghostFxCtx.filter = `grayscale(${crtGray}) hue-rotate(${hueDeg.toFixed(2)}deg) saturate(${1.1 + baseStrength * modeProfile.sat}) contrast(${1 + baseStrength * 0.95}) brightness(${1 + baseStrength * 0.35})`;
   ghostFxCtx.drawImage(ghostCanvas, 0, 0, width, height);
@@ -2594,10 +2662,25 @@ function renderGhostProtocol(now) {
   gctx.globalCompositeOperation = 'soft-light';
   gctx.globalAlpha = curveAlpha;
   const curveGrad = gctx.createLinearGradient(0, 0, 0, height);
-  curveGrad.addColorStop(0, 'rgba(10, 40, 90, 1)');
-  curveGrad.addColorStop(0.5, 'rgba(140, 255, 210, 1)');
-  curveGrad.addColorStop(1, 'rgba(70, 10, 120, 1)');
+  curveGrad.addColorStop(0, warpPaletteState.curve.stopA);
+  curveGrad.addColorStop(0.5, warpPaletteState.curve.stopB);
+  curveGrad.addColorStop(1, warpPaletteState.curve.stopC);
   gctx.fillStyle = curveGrad;
+  gctx.fillRect(0, 0, width, height);
+
+  // Pass 4b: Add a second randomized sweep for heavier curve shaping.
+  gctx.globalCompositeOperation = 'overlay';
+  gctx.globalAlpha = Math.min(0.09, curveAlpha * 1.35);
+  const curveSweep = gctx.createLinearGradient(
+    width * (0.5 + Math.sin(t * 0.33 + warpPaletteState.curve.angle) * 0.5),
+    0,
+    width * (0.5 + Math.cos(t * 0.24 + warpPaletteState.curve.angle) * 0.5),
+    height
+  );
+  curveSweep.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  curveSweep.addColorStop(0.35, warpPaletteState.curve.wash);
+  curveSweep.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  gctx.fillStyle = curveSweep;
   gctx.fillRect(0, 0, width, height);
 
   // Pass 5: Cyan phosphor wash for the Ghost Protocol look.
@@ -2877,6 +2960,7 @@ function updateGlitchOverlay() {
   const primaryHue = aiWarpHue % 360;
   const secondaryHue = (primaryHue + 82 + Math.sin(time / 11000) * 18) % 360;
   const tertiaryHue = (primaryHue + 196 + Math.cos(time / 13000) * 24) % 360;
+  refreshWarpPaletteState(now, primaryHue);
   const x1 = 22 + Math.sin(time / 7000) * 12;
   const y1 = 28 + Math.cos(time / 8200) * 10;
   const x2 = 76 + Math.cos(time / 9600) * 11;
@@ -2903,7 +2987,8 @@ function updateGlitchOverlay() {
   }
 
   const overlayOpacity = blendIntensity.toFixed(3);
-  const overlayBackground = `radial-gradient(circle at ${x1}% ${y1}%, hsla(${primaryHue}, 100%, 62%, 0.34), transparent 34%), radial-gradient(circle at ${x2}% ${y2}%, hsla(${secondaryHue}, 92%, 58%, 0.28), transparent 36%), linear-gradient(${angle}deg, hsla(${tertiaryHue}, 100%, 56%, 0.18), hsla(${primaryHue}, 84%, 52%, 0.14), hsla(${secondaryHue}, 88%, 60%, 0.2))`;
+  const heavyAngle = (warpPaletteState.overlay.angle + angle * 0.45) % 360;
+  const overlayBackground = `radial-gradient(circle at ${x1}% ${y1}%, ${warpPaletteState.overlay.radialA}, transparent 33%), radial-gradient(circle at ${x2}% ${y2}%, ${warpPaletteState.overlay.radialB}, transparent 35%), radial-gradient(circle at ${100 - x1}% ${100 - y2}%, ${warpPaletteState.overlay.radialC}, transparent 38%), linear-gradient(${heavyAngle}deg, ${warpPaletteState.overlay.colorA}, ${warpPaletteState.overlay.colorB}, ${warpPaletteState.overlay.colorC}), linear-gradient(${(heavyAngle + 128) % 360}deg, hsla(${tertiaryHue.toFixed(1)}, 100%, 56%, 0.16), hsla(${primaryHue.toFixed(1)}, 84%, 52%, 0.12), hsla(${secondaryHue.toFixed(1)}, 88%, 60%, 0.16))`;
   if (domRenderCache.overlayOpacity !== overlayOpacity) {
     domRenderCache.overlayOpacity = overlayOpacity;
     overlay.style.opacity = overlayOpacity;
@@ -3863,5 +3948,6 @@ function applyEffectSettings(settings) {
 </script>
 </body>
 </html>
+
 
 
