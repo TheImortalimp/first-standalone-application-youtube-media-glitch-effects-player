@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Glitch Canvas Local Media</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='black'/%3E%3Cpath d='M14 32h36' stroke='lime' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M22 20l-8 12 8 12' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cpath d='M42 20l8 12-8 12' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/glitch-canvas-youtube-video.css?v=2">
+  <link rel="stylesheet" href="assets/css/glitch-canvas-youtube.css?v=2">
+  <link rel="stylesheet" href="assets/css/style.css?v=2">
+</head>
+<body>
+  <svg width="0" height="0" class="background-svg" aria-hidden="true">
+    <filter id="ai-warp-filter" color-interpolation-filters="sRGB">
+      <feTurbulence id="ai-turbulence-large" type="turbulence" baseFrequency="0.005" numOctaves="1" seed="1" result="large_noise"></feTurbulence>
+      <feTurbulence id="ai-turbulence-small" type="turbulence" baseFrequency="0.05" numOctaves="2" seed="2" result="small_noise"></feTurbulence>
+      <feDisplacementMap in="large_noise" in2="small_noise" scale="40" result="warped_noise"></feDisplacementMap>
+      <feDisplacementMap id="ai-displacement" in="SourceGraphic" in2="warped_noise" scale="0" xChannelSelector="R" yChannelSelector="G" result="displaced_video"></feDisplacementMap>
+      <feBlend in="SourceGraphic" in2="displaced_video" mode="screen" result="warped_blend"></feBlend>
+      <feColorMatrix id="ai-color-matrix" in="warped_blend" type="hueRotate" values="0"></feColorMatrix>
+    </filter>
+  </svg>
+
+  <button id="preset-toggle-btn" type="button">Show Presets</button>
+  <div id="preset-dropdown-container">
+    <div class="preset-bar" id="preset-bar">
+      <div class="current-preset-display" id="current-preset-display">[DEBUG TEXT]</div>
+      <input class="preset-name-input" type="text" placeholder="Preset name..." maxlength="32">
+      <button class="preset-nav-btn left" type="button" title="Previous preset">◀</button>
+      <select class="preset-dropdown" aria-label="Select a preset"></select>
+      <button class="preset-nav-btn right" type="button" title="Next preset">▶</button>
+      <button class="preset-save-btn" type="button">Save</button>
+      <button class="preset-delete-btn" type="button">Delete</button>
+      <button class="preset-delete-all-btn" type="button">ALL</button>
+    </div>
+  </div>
+
+  <div id="ui-toggle-tab">
+    <button id="toggle-ui-btn" type="button">HIDE CONTROL U.I.</button>
+  </div>
+
+  <h2 id="suggestedVideo">SUGGESTED VIDEO : https://www.youtube.com/watch?v=gopYmb38DgM</h2>
+  <h2 id="suggestedVideo3">SUGGESTED LINK : https://www.youtube.com/watch?v=uvSXL6ypLlw</h2>
+  <h2 id="suggestedVideo2">SUGGESTED *.* : https://www.youtube.com/watch?v=8o6bdTOhIyE</h2>
+  <h2 id="suggestedPlaylist">SUGGESTED PLAYLIST : https://www.youtube.com/watch?v=RgFaK6ZQifE&list=RDEMWUbu7UjvrEYUSE4m8ATOcw&start_radio=1</h2>
+  <h2 id="suggestedYoutube">SUGGESTED YOUTUBE : https://www.youtube.com/watch?v=P48r8D6N14c&list=PLq6UNDWk-smpra970ZTsObte-cjF2BjTo</h2>
+  <h2 id="Defcon1Video">DEFCON 1</h2>
+  <h2 id="testCanvas">Fade "WHITE 2 BLACK 2 WHITE"</h2>
+
+  <div id="effects-wrapper">
+    <div id="artworkLayer"></div>
+    <video id="video"></video>
+    <div id="ytWarpShell"><div id="ytFrame"><iframe id="ytPlayerFrame" allow="autoplay; encrypted-media" allowfullscreen title="YouTube Video Player with Glitch Effects"></iframe></div></div>
+    <canvas id="glitchCanvas"></canvas>
+  </div>
+
+  <button id="wired-btn" class="wired-button" type="button"><strong>&lt;-WIRED</strong></button>
+
+  <input id="ytInput" type="text" placeholder="Paste YouTube Link Here">
+  <button id="startBtn" type="button">Start and Play</button>
+  <button id="openFileBtn" type="button">Load Local Mp3/Mp4 File(s)</button>
+  <label for="fileInput" class="visually-hidden">Select local media and artwork files</label>
+  <input type="file" id="fileInput" accept=".mp3,.mp4,.jpg,.jpeg,.png,.webp,image/*,audio/mpeg,video/mp4" title="Select local media" multiple>
+
+  <button id="randomizeBtn" class="wired-button" type="button">Randomize</button>
+  <button id="autoGlitchBtn" class="wired-button" type="button">Auto Glitch: OFF</button>
+  <button id="continualRandomizeBtn" class="wired-button" type="button">Continual Randomization: OFF</button>
+  <button id="aiWarpBtn" class="wired-button" type="button">AI Video Warp: OFF</button>
+  <button id="ghostProtocolBtn" class="wired-button ghost-protocol-button" type="button">GHOST PROTOCOL: OFF</button>
+
+  <div id="sliderContainer">
+    <div class="slider-group">
+      <label for="ghostProtocolSlider">Ghost Protocol:</label>
+      <input type="range" min="0" max="1" step="0.01" value="1" id="ghostProtocolSlider">
+    </div>
+    <div class="slider-group">
+      <label for="randomSeedSlider">Random:</label>
+      <input type="range" min="0" max="1" step="0.001" value="0" id="randomSeedSlider">
+    </div>
+    <div class="slider-group">
+      <label for="noiseSlider">Noise:</label>
+      <input type="range" min="0" max="1" step="0.01" value="0.35" id="noiseSlider">
+    </div>
+    <div class="slider-group">
+      <label for="scanlineSlider">Scanlines:</label>
+      <input type="range" min="0" max="1" step="0.01" value="0.45" id="scanlineSlider">
+    </div>
+    <div class="slider-group">
+      <label for="rgbSlider">RGB Shift:</label>
+      <input type="range" min="0" max="1" step="0.01" value="0.22" id="rgbSlider">
+    </div>
+    <div class="slider-group">
+      <label for="jitterSlider">Jitter:</label>
+      <input type="range" min="0" max="1" step="0.01" value="0.18" id="jitterSlider">
+    </div>
+  </div>
+
+  <div id="transportBar">
+    <button id="prevBtn" type="button">Prev</button>
+    <button id="playPauseBtn" type="button">Play</button>
+    <button id="nextBtn" type="button">Next</button>
+    <button id="muteBtn" type="button">Mute</button>
+    <label for="seekBar">Seek</label>
+    <input id="seekBar" type="range" min="0" max="1000" value="0">
+    <span id="timeReadout">00:00 / 00:00</span>
+    <label for="volumeBar">Vol</label>
+    <input id="volumeBar" type="range" min="0" max="100" value="100">
+  </div>
+
+  <div id="playlistDock">
+    <h3>Playlist</h3>
+    <ol id="playlist"></ol>
+  </div>
+
+  <audio id="audioPlayer"></audio>
+  <div id="statusLine" aria-live="polite">Load local MP3/MP4 files to begin.</div>
+
+  <script src="assets/js/glitch-overlay.js?v=3" defer></script>
+  <script src="assets/js/local-media-player.js?v=3" defer></script>
+</body>
+</html>

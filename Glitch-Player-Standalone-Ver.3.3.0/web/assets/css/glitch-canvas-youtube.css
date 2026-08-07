@@ -1,0 +1,113 @@
+#openFileBtn {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  left: auto;
+  z-index: 2100;
+}
+
+.visually-hidden {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+#video {
+  display: none;
+  object-fit: contain;
+}
+
+#audioPlayer,
+#fileInput {
+  display: none;
+}
+
+body:not(.ui-controls-hover) #suggestedVideo,
+body:not(.ui-controls-hover) #suggestedPlaylist,
+body:not(.ui-controls-hover) #suggestedVideo2,
+body:not(.ui-controls-hover) #suggestedVideo3,
+body:not(.ui-controls-hover) #testCanvas,
+body:not(.ui-controls-hover) #suggestedYoutube,
+body:not(.ui-controls-hover) #Defcon1Video,
+body:not(.ui-controls-hover) #ytInput,
+body:not(.ui-controls-hover) #startBtn,
+body:not(.ui-controls-hover) #openFileBtn,
+body:not(.ui-controls-hover) #randomizeBtn,
+body:not(.ui-controls-hover) #autoGlitchBtn,
+body:not(.ui-controls-hover) #continualRandomizeBtn,
+body:not(.ui-controls-hover) #aiWarpBtn,
+body:not(.ui-controls-hover) #ghostProtocolBtn,
+body:not(.ui-controls-hover) #sliderContainer,
+body:not(.ui-controls-hover) #preset-toggle-btn,
+body:not(.ui-controls-hover) #preset-dropdown-container,
+body:not(.ui-controls-hover) #wired-btn,
+body:not(.ui-controls-hover) #transportBar,
+body:not(.ui-controls-hover) #playlistDock,
+body:not(.ui-controls-hover) #statusLine {
+  opacity: 0.2 !important;
+}
+
+body.ui-controls-hover #suggestedVideo,
+body.ui-controls-hover #suggestedPlaylist,
+body.ui-controls-hover #suggestedVideo2,
+body.ui-controls-hover #suggestedVideo3,
+body.ui-controls-hover #testCanvas,
+body.ui-controls-hover #suggestedYoutube,
+body.ui-controls-hover #Defcon1Video,
+body.ui-controls-hover #ytInput,
+body.ui-controls-hover #startBtn,
+body.ui-controls-hover #openFileBtn,
+body.ui-controls-hover #randomizeBtn,
+body.ui-controls-hover #autoGlitchBtn,
+body.ui-controls-hover #continualRandomizeBtn,
+body.ui-controls-hover #aiWarpBtn,
+body.ui-controls-hover #ghostProtocolBtn,
+body.ui-controls-hover #sliderContainer,
+body.ui-controls-hover #preset-toggle-btn,
+body.ui-controls-hover #preset-dropdown-container,
+body.ui-controls-hover #wired-btn,
+body.ui-controls-hover #transportBar,
+body.ui-controls-hover #playlistDock,
+body.ui-controls-hover #statusLine {
+  opacity: 1 !important;
+}
+
+#effects-wrapper.ai-warp #video,
+#effects-wrapper.ai-warp #artworkLayer {
+  filter: url(#ai-warp-filter) brightness(0.9) contrast(1.1);
+}
+
+#preset-toggle-btn,
+#ui-toggle-tab,
+#wired-btn,
+#ytInput,
+#startBtn,
+#randomizeBtn,
+#autoGlitchBtn,
+#continualRandomizeBtn,
+#aiWarpBtn,
+#ghostProtocolBtn,
+#sliderContainer,
+#transportBar,
+#playlistDock,
+#statusLine {
+  position: fixed;
+  z-index: 30;
+}
+
+#preset-toggle-btn { top: 16px; left: 16px; }
+#ui-toggle-tab { top: 16px; right: 16px; }
+#wired-btn { top: 16px; left: 140px; }
+#ytInput { left: 16px; bottom: 190px; width: min(560px, calc(100vw - 32px)); }
+#startBtn { left: 16px; bottom: 148px; }
+#randomizeBtn { right: 16px; bottom: 190px; }
+#autoGlitchBtn { right: 16px; bottom: 148px; }
+#continualRandomizeBtn { right: 16px; bottom: 106px; }
+#aiWarpBtn { right: 16px; bottom: 64px; }
+#ghostProtocolBtn { right: 16px; bottom: 22px; }
+#sliderContainer { left: 16px; bottom: 16px; width: min(460px, calc(100vw - 32px)); }
+#transportBar { left: 50%; bottom: 16px; transform: translateX(-50%); }
+#playlistDock { right: 16px; top: 70px; width: min(380px, calc(100vw - 32px)); }
+#statusLine { left: 50%; transform: translateX(-50%); bottom: 68px; }

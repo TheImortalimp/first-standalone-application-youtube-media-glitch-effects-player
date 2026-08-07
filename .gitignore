@@ -1,0 +1,30 @@
+# Dependencies
+**/node_modules/
+
+# Build outputs
+**/dist/
+**/out/
+**/build/
+
+# Packaged/unpacked runtime artifacts
+**/win-unpacked/
+**/builder-effective-config.yaml
+
+# Local IDE/config
+.vscode/
+
+# Logs and temp
+*.log
+*.tmp
+
+# Large binary outputs
+*.exe
+*.zip
+*.7z
+*.rar
+*.dmg
+*.AppImage
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,86 @@
+#suggestedVideo, #suggestedPlaylist, #suggestedVideo2, #suggestedVideo3, #testCanvas, #suggestedYoutube, #Defcon1Video,
+#ytInput, #startBtn, #openFileBtn, #randomizeBtn, #autoGlitchBtn, #continualRandomizeBtn,
+#aiWarpBtn, #ghostProtocolBtn, #sliderContainer, #preset-toggle-btn, #preset-dropdown-container,
+#wired-btn, #transportBar, #playlistDock, #statusLine {
+  opacity: 0.2;
+  transition: opacity 0.2s ease-in-out;
+}
+
+#suggestedVideo:hover, #suggestedPlaylist:hover, #suggestedVideo2:hover, #suggestedVideo3:hover,
+#testCanvas:hover, #suggestedYoutube:hover, #Defcon1Video:hover, #ytInput:hover, #startBtn:hover,
+#openFileBtn:hover, #randomizeBtn:hover, #autoGlitchBtn:hover, #continualRandomizeBtn:hover,
+#aiWarpBtn:hover, #ghostProtocolBtn:hover, #sliderContainer:hover, #preset-toggle-btn:hover,
+#preset-dropdown-container:hover, #wired-btn:hover, #transportBar:hover, #playlistDock:hover,
+#statusLine:hover {
+  opacity: 1;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: black;
+  transition: transform 0.1s ease-in-out;
+  height: 100%;
+  width: 100%;
+  cursor: crosshair;
+}
+
+#effects-wrapper {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#video {
+  filter: brightness(0.9) contrast(1.1);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 2;
+  border: none;
+}
+
+#artworkLayer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 1;
+}
+
+#glitchCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+}
+
+#suggestedVideo, #suggestedPlaylist, #suggestedVideo2, #suggestedVideo3, #testCanvas, #suggestedYoutube, #Defcon1Video {
+  font-family: Impact, "Arial Black", "Franklin Gothic Heavy", sans-serif;
+  text-align: center;
+  color: white;
+  cursor: pointer;
+  z-index: 20;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  user-select: none;
+}
+
+#suggestedVideo { top: 0%; }
+#suggestedVideo3 { top: 5%; }
+#suggestedVideo2 { top: 10%; }
+#suggestedYoutube { top: 15%; }
+#suggestedPlaylist { top: 20%; }
+#Defcon1Video { top: 25%; }
+#testCanvas { bottom: 35%; }

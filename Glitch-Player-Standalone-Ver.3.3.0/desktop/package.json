@@ -1,0 +1,47 @@
+{
+  "name": "glitch-player-final-r4",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Standalone Glitch Player Final R-4.0",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^38.1.2",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.theimortalimp.glitchplayer.finalr4",
+    "productName": "Glitch Player Final R-4.0",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js"
+    ],
+    "extraResources": [
+      {
+        "from": "../web",
+        "to": "web",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Glitch-Player-Final R-4.0.${ext}"
+    }
+  }
+}
